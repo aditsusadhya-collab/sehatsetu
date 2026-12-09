@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { authenticateRequest, hasAllowedRole } from '@/lib/auth';
+import { getTodayIstIso } from '@/lib/date';
 import { apiError, createRequestId } from '@/lib/security';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 
@@ -40,7 +41,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ items: [] });
   }
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = getTodayIstIso();
   const { data: visits, error } = await admin
     .schema('clinical')
     .from('doctor_visits')

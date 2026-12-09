@@ -1,16 +1,12 @@
 # Audit & Upgrade State
 
-- **Current Phase**: Phase 1 committed -> entering Phase 2 (Deployment Audit & Fixes)
+- **Current Phase**: Phase 2 committed -> entering Phase 3 (UI Audit & Design System Docs, then STOP for review)
 - **Git Branch**: `chore/full-audit` (in `sehatsetu/`)
 - **Completed**:
-  - Phase 0: Baseline (`docs/BASELINE.md`), Project Map (`docs/PROJECT_MAP.md`), `.gitignore` repo hygiene.
-  - Phase 1: Security Audit (`docs/SECURITY_AUDIT.md`):
-    - `src/proxy.ts` + `src/lib/csp.ts`: Next.js 16 server proxy enforcing per-request nonce CSP (dev-only `'unsafe-eval'`, strict prod `'nonce-...' 'strict-dynamic'`, zero external Google Fonts origins) + server-side portal route guard (`/patient`, `/health-worker`, `/doctor`, `/pharmacy`, `/admin`).
-    - Removed `dangerouslySetInnerHTML` in `MfaGate.tsx` (`<img>` data URI) and `layout.tsx` (`<ServiceWorkerRegister />`).
-    - Fail-closed Upstash rate limiting in production for sensitive buckets (`src/lib/rate-limit.ts`) + rate-limit coverage across login/register/logout/upload/confirm/checkin/prescriptions/dispense/forecasts/qr/villages/jobs/process.
-    - Hardened `villages` (anon RLS client, max 25), `forecasts` (Zod query), `contracts.ts` (password complexity + upload extension matching), `auth/register` (anti-enumeration), `.env.example`, and `eslint-config-next@16.5.1` (with `react-hooks/set-state-in-effect` temporarily set to `warn` until Phase 4 data-fetching refactor).
-    - Verified Phase 1: `type-check` passed, `lint` (0 errors, 26 deferred warnings), `npm test` (35/35 passed), `npm run test:e2e` (3/3 passed).
+  - Phase 0: Baseline (`docs/BASELINE.md`), Project Map (`docs/PROJECT_MAP.md`), repo hygiene.
+  - Phase 1: Security Audit (`docs/SECURITY_AUDIT.md`), `src/proxy.ts` nonce CSP + portal route guard, XSS fixes, fail-closed rate limiting, `eslint-config-next@16.5.1`, commit `05716f4`.
+  - Phase 2: Deployment Audit (`docs/DEPLOYMENT_AUDIT.md`), Runbook (`docs/DEPLOY.md`), `vercel.json`, GET/POST `jobs/process`, `instrumentation.ts` + `validateProductionEnv()`, `/api/v1/health/ready`, error/not-found/loading boundaries, `robots.ts`, `manifest.ts`, `icon.svg`, `sw.js` v2, `seed.ts` prod guard, IST `getTodayIstIso()`, `tests/phase2-deployment.test.ts` (`38/38` Vitest, `3/3` E2E).
 - **Next**:
-  - Phase 2: Deployment audit & fixes (`docs/DEPLOYMENT_AUDIT.md`, `docs/DEPLOY.md`, `vercel.json`, `jobs/process` GET+POST, production env validation, `/api/v1/health/ready`, Next error/not-found/loading boundaries, `robots.ts`, `manifest.ts`, SVG app icon, hardened `public/sw.js`, `supabase/config.toml` verification, `seed.ts` production guard, `engines`, IST timezone handling, observability/Sentry stub, commit Phase 2).
+  - Phase 3: Full UI Audit (`docs/UI_AUDIT.md`) & Warm Government Design System (`docs/DESIGN_SYSTEM.md`), commit Phase 3, and STOP to present summary before Phase 4 UI implementation.
 - **Blockers / Notes**:
-  - Manual user action required before production: rotate keys in `.env.local` and configure real Upstash credentials.
+  - Pending user approval at end of Phase 3 before Phase 4–7 and before adding `@phosphor-icons/react` (for Phase 3.5/Phase 4 icon replacement) or `motion` / React Bits (for Phase 5).

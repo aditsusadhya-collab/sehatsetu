@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getTodayIstIso } from '@/lib/date';
 import { checkRateLimit, rateLimitErrorResponse } from '@/lib/rate-limit';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { apiError, createRequestId, extractClientIp } from '@/lib/security';
@@ -11,7 +12,7 @@ export async function GET(request: Request) {
   }
   try {
     const admin = createAdminSupabaseClient();
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = getTodayIstIso();
 
     const [villagesRes, pharmaciesRes, visitsRes] = await Promise.all([
       admin

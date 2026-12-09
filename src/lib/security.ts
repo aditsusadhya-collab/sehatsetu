@@ -103,3 +103,23 @@ export function logOperationalEvent(event: {
     console.info(line);
   }
 }
+
+/**
+ * Optional external error-reporting hook (e.g., Sentry captureException stub).
+ * Never forwards patient identifiers, phone numbers, or clinical payloads.
+ */
+export function reportOperationalError(context: {
+  code: string;
+  route: string;
+  requestId: string;
+  detail?: string;
+}): void {
+  logOperationalEvent({
+    level: 'error',
+    code: context.code,
+    requestId: context.requestId,
+    route: context.route,
+  });
+  // Optional Sentry hook when integrated:
+  // Sentry.captureMessage(`${context.code}:${context.route}`, { tags: { requestId: context.requestId } });
+}

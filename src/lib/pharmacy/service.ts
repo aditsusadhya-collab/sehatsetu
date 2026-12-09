@@ -1,4 +1,5 @@
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
+import { getTodayIstIso } from '@/lib/date';
 import { explainPharmacyForecast } from '@/lib/ai';
 import {
   computeMedicineForecast,
@@ -93,7 +94,7 @@ export async function refreshPharmacyForecasts(options: {
     batchesByMed.set(b.medicine_id, arr);
   }
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = getTodayIstIso();
   const items: ComputedForecastRow[] = [];
 
   for (const med of catalog) {

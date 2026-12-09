@@ -41,6 +41,11 @@ async function ensureAuthUser(
 }
 
 async function seed() {
+  if (process.env.NODE_ENV === 'production' && !process.argv.includes('--allow-production-seed')) {
+    throw new Error(
+      'Refusing to run demo seed script in NODE_ENV=production. Pass --allow-production-seed only if explicitly intended.'
+    );
+  }
   const url = requireEnv('NEXT_PUBLIC_SUPABASE_URL');
   const serviceKey = requireEnv('SUPABASE_SERVICE_ROLE_KEY');
   const seedPassword = process.env.SEED_DEFAULT_PASSWORD || crypto.randomBytes(16).toString('hex');

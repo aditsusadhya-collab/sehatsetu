@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { authenticateRequest, hasAllowedRole } from '@/lib/auth';
 import { paginationQuerySchema } from '@/lib/contracts';
+import { getTodayIstIso } from '@/lib/date';
 import { apiError, createRequestId } from '@/lib/security';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 
@@ -24,8 +25,8 @@ export async function GET(request: Request) {
   }
 
   const days = Math.min(365, Math.max(1, Number(url.searchParams.get('days') ?? 60)));
-  const cutoffIso = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const cutoffIso = getTodayIstIso(days);
+  const todayIso = getTodayIstIso();
 
   if (auth.actor.villageIds.length === 0) {
     return NextResponse.json({ items: [], days, page: parsed.data.page, limit: parsed.data.limit, total: 0 });

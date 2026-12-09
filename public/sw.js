@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sehatsetu-emergency-v1';
+const CACHE_NAME = 'sehatsetu-emergency-v2';
 const OFFLINE_URLS = ['/emergency'];
 
 self.addEventListener('install', (event) => {
@@ -20,12 +20,15 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  if (url.pathname === '/emergency') {
+  // Strictly cache ONLY the static public emergency helpline page; never cache API or portal HTML
+  if (url.origin === self.location.origin && url.pathname === '/emergency') {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          if (response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
           return response;
         })
         .catch(() => caches.match('/emergency'))

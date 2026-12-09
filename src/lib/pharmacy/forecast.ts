@@ -82,7 +82,7 @@ export function computeUsableStockFEFO(
 export function computeMedicineForecast(input: ForecastInput): ForecastResult {
   const horizonDays = input.horizonDays ?? 30;
   const bufferPct = input.bufferPct ?? 0.2;
-  const todayIso = input.todayIso ?? new Date().toISOString().slice(0, 10);
+  const todayIso = input.todayIso ?? getTodayIstIso();
 
   const predictedNeed = Math.round((input.activeRxUnits + input.avgNonRxUnits) * 100) / 100;
   const dailyNeed = predictedNeed / horizonDays;
@@ -106,6 +106,8 @@ export function computeMedicineForecast(input: ForecastInput): ForecastResult {
     reorderQty,
   };
 }
+
+import { getTodayIstIso } from '@/lib/date';
 
 export interface MedicineCatalogEntry {
   id: string;
