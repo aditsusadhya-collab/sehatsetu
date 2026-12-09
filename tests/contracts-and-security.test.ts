@@ -1,7 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { registerSchema, staffVerifySchema, apiErrorSchema } from '@/lib/contracts';
+import {
+  registerSchema,
+  staffVerifySchema,
+  apiErrorSchema,
+  createUploadUrlSchema,
+  selfRegisterRoleSchema,
+} from '@/lib/contracts';
+import { buildCspHeader } from '@/lib/csp';
 import { verifySameOrigin, apiError } from '@/lib/security';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkRateLimit, resetRateLimitMemoryForTests } from '@/lib/rate-limit';
 
 // Mock Supabase server/admin clients so we can test auth & role gates deterministically
 const mockGetUser = vi.fn();
@@ -205,6 +212,84 @@ describe('Access control, staff approval, MFA & session timeout gates', () => {
     if (!res.ok) {
       expect(res.status).toBe(401);
       expect(res.code).toBe('SESSION_EXPIRED');
+    }
+  });
+});
+
+describe('Phase 1 security hardening (CSP, uploads, password policy, production fail-closed rate limit)', () => {
+  it('excludes admin from self-registration and requires password complexity', () => {
+    expect(selfRegisterRoleSchema.safeParse('admin').success).toBe(false);
+    const weakPassword = registerSchema.safeParse({
+      email: 'weak@example.com',
+      password: 'password1',
+      role: 'patient',
+      fullName: 'Test Patient',
+      phone: '9876543210',
+      villageId: '11111111-1111-4111-8111-111111111111',
+    });
+    expect(weakPassword.success).toBe(false);
+  });
+
+  it('rejects mismatched or disallowed file extensions on upload-url requests', () => {
+    const mismatched = createUploadUrlSchema.safeParse({
+      patientId: '11111111-1111-4111-8111-111111111111',
+      fileName: 'payload.html',
+      declaredMime: 'image/png',
+      sizeBytes: 1024,
+    });
+    expect(mismatched.success).toBe(false);
+
+    const valid = createUploadUrlSchema.safeParse({
+      patientId: '11111111-1111-4111-8111-111111111111',
+      fileName: 'prescription.pdf',
+      declaredMime: 'application/pdf',
+      sizeBytes: 2048,
+    });
+    expect(valid.success).toBe(true);
+  });
+
+  it('builds strict nonce CSP in production and permits unsafe-eval only in dev', () => {
+    const devCsp = buildCspHeader('test-nonce-123', true);
+    expect(devCsp).toContain("'nonce-test-nonce-123'");
+    expect(devCsp).toContain("'unsafe-eval'");
+    expect(devCsp).not.toContain('fonts.googleapis.com');
+
+    const prodCsp = buildCspHeader('prod-nonce-456', false);
+    expect(prodCsp).toContain("'nonce-prod-nonce-456'");
+    expect(prodCsp).toContain("'strict-dynamic'");
+    expect(prodCsp).not.toContain("'unsafe-eval'");
+    expect(prodCsp).not.toContain("script-src 'self' 'unsafe-inline'");
+  });
+
+  it('fails closed in production when Upstash Redis is missing on sensitive buckets', async () => {
+    const origNodeEnv = process.env.NODE_ENV;
+    const origVitest = process.env.VITEST;
+    const origUrl = process.env.UPSTASH_REDIS_REST_URL;
+    const origToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    try {
+      (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
+      delete process.env.VITEST;
+      process.env.UPSTASH_REDIS_REST_URL = 'https://your-redis.upstash.io';
+      process.env.UPSTASH_REDIS_REST_TOKEN = 'your-upstash-redis-token';
+      resetRateLimitMemoryForTests();
+
+      const blocked = await checkRateLimit('login', '198.51.100.10');
+      expect(blocked.allowed).toBe(false);
+      expect(blocked.unavailable).toBe(true);
+
+      const publicBucket = await checkRateLimit('public', '198.51.100.10');
+      expect(publicBucket.allowed).toBe(true);
+    } finally {
+      (process.env as Record<string, string | undefined>).NODE_ENV = origNodeEnv;
+      process.env.VITEST = origVitest;
+      if (origUrl !== undefined) process.env.UPSTASH_REDIS_REST_URL = origUrl;
+      else delete process.env.UPSTASH_REDIS_REST_URL;
+      if (origToken !== undefined) process.env.UPSTASH_REDIS_REST_TOKEN = origToken;
+      else delete process.env.UPSTASH_REDIS_REST_TOKEN;
+      resetRateLimitMemoryForTests();
+      errSpy.mockRestore();
     }
   });
 });

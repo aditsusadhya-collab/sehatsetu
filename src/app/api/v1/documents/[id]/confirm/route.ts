@@ -9,6 +9,7 @@ import { MAX_DOCUMENT_BYTES } from '@/lib/contracts';
 import { detectMimeFromBytes, sha256Hex } from '@/lib/files';
 import { processOutboxBatch } from '@/lib/outbox';
 import { hasActiveConsent, resolveAuthorizedPatient } from '@/lib/patient-access';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/rate-limit';
 import { apiError, createRequestId, extractClientIp, verifySameOrigin } from '@/lib/security';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 
@@ -26,6 +27,11 @@ export async function POST(
   const auth = await authenticateRequest();
   if (!auth.ok) {
     return apiError(auth.code, auth.message, auth.status, requestId);
+  }
+
+  const rl = await checkRateLimit('ai', auth.actor.userId);
+  if (!rl.allowed) {
+    return rateLimitErrorResponse(rl, requestId, 'Too many document confirmation / OCR requests');
   }
 
   const { id } = await context.params;

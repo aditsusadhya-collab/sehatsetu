@@ -1,10 +1,15 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { processOutboxBatch } from '@/lib/outbox';
-import { apiError, createRequestId } from '@/lib/security';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/rate-limit';
+import { apiError, createRequestId, extractClientIp } from '@/lib/security';
 
 export async function POST(request: Request) {
   const requestId = createRequestId();
+  const rl = await checkRateLimit('cron', extractClientIp(request));
+  if (!rl.allowed) {
+    return rateLimitErrorResponse(rl, requestId);
+  }
   const secret = process.env.CRON_SECRET;
 
   if (!secret) {

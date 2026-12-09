@@ -9,7 +9,7 @@ import { writeAuditLog } from '@/lib/audit';
 import { createUploadUrlSchema } from '@/lib/contracts';
 import { sanitizeFileName } from '@/lib/files';
 import { hasActiveConsent, resolveAuthorizedPatient } from '@/lib/patient-access';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/rate-limit';
 import { apiError, createRequestId, extractClientIp, verifySameOrigin } from '@/lib/security';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
 
   const rl = await checkRateLimit('upload', auth.actor.userId);
   if (!rl.allowed) {
-    return apiError('RATE_LIMITED', 'Too many upload requests', 429, requestId);
+    return rateLimitErrorResponse(rl, requestId, 'Too many upload requests');
   }
 
   const routeKey = '/api/v1/documents/upload-url';

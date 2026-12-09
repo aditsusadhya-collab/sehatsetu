@@ -1,9 +1,15 @@
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { authenticateRequest, hasAllowedRole } from '@/lib/auth';
 import { writeAuditLog } from '@/lib/audit';
 import { refreshPharmacyForecasts } from '@/lib/pharmacy/service';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/rate-limit';
 import { apiError, createRequestId, extractClientIp } from '@/lib/security';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
+
+const forecastQuerySchema = z.object({
+  buffer: z.coerce.number().min(0).max(1).default(0.2),
+});
 
 export async function GET(request: Request) {
   const requestId = createRequestId();
@@ -15,13 +21,23 @@ export async function GET(request: Request) {
     return apiError('FORBIDDEN', 'Only verified pharmacists can view demand forecasts', 403, requestId);
   }
 
+  const rl = await checkRateLimit('ai', auth.actor.userId);
+  if (!rl.allowed) {
+    return rateLimitErrorResponse(rl, requestId, 'Too many forecast computation requests');
+  }
+
   if (auth.actor.villageIds.length === 0) {
     return NextResponse.json({ items: [], villageShares: [], bufferPct: 0.2, horizonDays: 30 });
   }
 
   const url = new URL(request.url);
-  const rawBuffer = Number(url.searchParams.get('buffer') ?? 0.2);
-  const bufferPct = Number.isFinite(rawBuffer) && rawBuffer >= 0 && rawBuffer <= 1 ? rawBuffer : 0.2;
+  const parsedQuery = forecastQuerySchema.safeParse({
+    buffer: url.searchParams.get('buffer') ?? 0.2,
+  });
+  if (!parsedQuery.success) {
+    return apiError('VALIDATION_ERROR', 'buffer must be between 0 and 1', 400, requestId);
+  }
+  const bufferPct = parsedQuery.data.buffer;
   const horizonDays = 30;
 
   const admin = createAdminSupabaseClient();

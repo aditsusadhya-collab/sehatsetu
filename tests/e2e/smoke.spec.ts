@@ -48,6 +48,6 @@ test.describe('SehatSetu Public & 360px Mobile E2E Smoke', () => {
 
   test('redirects unauthenticated portal visits to /login', async ({ page }) => {
     await page.goto('/patient');
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/login(\?|$)/);
   });
 });

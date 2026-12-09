@@ -9,6 +9,7 @@ import { detectUrgentSymptoms } from '@/lib/clinical/alerts';
 import { submitCheckinSchema } from '@/lib/contracts';
 import { processOutboxBatch } from '@/lib/outbox';
 import { hasActiveConsent, resolveAuthorizedPatient } from '@/lib/patient-access';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/rate-limit';
 import { apiError, createRequestId, extractClientIp, verifySameOrigin } from '@/lib/security';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import type { Json } from '@/types/database';
@@ -27,6 +28,11 @@ export async function POST(
   const auth = await authenticateRequest();
   if (!auth.ok) {
     return apiError(auth.code, auth.message, auth.status, requestId);
+  }
+
+  const rl = await checkRateLimit('ai', auth.actor.userId);
+  if (!rl.allowed) {
+    return rateLimitErrorResponse(rl, requestId, 'Too many check-in submissions');
   }
 
   const { id } = await context.params;

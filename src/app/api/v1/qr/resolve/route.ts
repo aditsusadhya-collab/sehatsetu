@@ -4,7 +4,7 @@ import { writeAuditLog } from '@/lib/audit';
 import { resolveQrSchema } from '@/lib/contracts';
 import { resolveAuthorizedPatient } from '@/lib/patient-access';
 import { hashQrToken } from '@/lib/qr';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/rate-limit';
 import { apiError, createRequestId, extractClientIp, verifySameOrigin } from '@/lib/security';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
 
   const rl = await checkRateLimit('qr_resolve', auth.actor.userId);
   if (!rl.allowed) {
-    return apiError('RATE_LIMITED', 'Too many QR resolve requests', 429, requestId);
+    return rateLimitErrorResponse(rl, requestId, 'Too many QR resolve requests');
   }
 
   let body: unknown;

@@ -4,6 +4,7 @@ import { authenticateRequest } from '@/lib/auth';
 import { writeAuditLog } from '@/lib/audit';
 import { resolveAuthorizedPatient } from '@/lib/patient-access';
 import { generateRevocableQrToken, hashQrToken } from '@/lib/qr';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/rate-limit';
 import { apiError, createRequestId, extractClientIp, verifySameOrigin } from '@/lib/security';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 
@@ -21,6 +22,11 @@ export async function POST(
   const auth = await authenticateRequest();
   if (!auth.ok) {
     return apiError(auth.code, auth.message, auth.status, requestId);
+  }
+
+  const rl = await checkRateLimit('qr_resolve', auth.actor.userId);
+  if (!rl.allowed) {
+    return rateLimitErrorResponse(rl, requestId, 'Too many QR token requests');
   }
 
   const { id } = await context.params;

@@ -38,7 +38,14 @@ export function paginatedResponseSchema<T extends z.ZodTypeAny>(itemSchema: T) {
 export const registerSchema = z
   .object({
     email: z.string().trim().email().max(254),
-    password: z.string().min(8).max(128),
+    password: z
+      .string()
+      .min(8, 'Password must be at least 8 characters')
+      .max(128)
+      .regex(
+        /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/,
+        'Password must include uppercase, lowercase, and a number'
+      ),
     role: selfRegisterRoleSchema,
     fullName: z.string().trim().min(2).max(120),
     phone: z.string().trim().regex(/^[0-9+\-\s]{8,16}$/, 'Enter a valid phone number'),
@@ -166,12 +173,31 @@ export const ALLOWED_DOCUMENT_MIMES = [
 
 export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024; // 10 MB
 
-export const createUploadUrlSchema = z.object({
-  patientId: z.string().uuid(),
-  fileName: z.string().trim().min(1).max(180),
-  declaredMime: z.enum(ALLOWED_DOCUMENT_MIMES),
-  sizeBytes: z.number().int().min(1).max(MAX_DOCUMENT_BYTES),
-});
+const ALLOWED_EXTENSION_BY_MIME: Record<(typeof ALLOWED_DOCUMENT_MIMES)[number], readonly string[]> = {
+  'image/jpeg': ['.jpg', '.jpeg'],
+  'image/png': ['.png'],
+  'image/webp': ['.webp'],
+  'application/pdf': ['.pdf'],
+};
+
+export const createUploadUrlSchema = z
+  .object({
+    patientId: z.string().uuid(),
+    fileName: z.string().trim().min(1).max(180),
+    declaredMime: z.enum(ALLOWED_DOCUMENT_MIMES),
+    sizeBytes: z.number().int().min(1).max(MAX_DOCUMENT_BYTES),
+  })
+  .superRefine((data, ctx) => {
+    const lower = data.fileName.toLowerCase();
+    const allowedExts = ALLOWED_EXTENSION_BY_MIME[data.declaredMime];
+    if (!allowedExts.some((ext) => lower.endsWith(ext))) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['fileName'],
+        message: 'File extension must match declared image or PDF format',
+      });
+    }
+  });
 
 const confidenceField = z.number().min(0).max(1);
 

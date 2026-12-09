@@ -9,6 +9,17 @@ interface MfaGateProps {
   onVerified: () => void;
 }
 
+function toSafeQrDataUri(rawQr: string): string | null {
+  const trimmed = rawQr.trim();
+  if (trimmed.startsWith('data:image/svg+xml') || trimmed.startsWith('data:image/png')) {
+    return trimmed;
+  }
+  if (trimmed.startsWith('<svg')) {
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(trimmed)}`;
+  }
+  return null;
+}
+
 export function MfaGate({ role, onVerified }: MfaGateProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -108,13 +119,19 @@ export function MfaGate({ role, onVerified }: MfaGateProps) {
 
       {!loading && factorId && (
         <form onSubmit={handleVerify} className="space-y-4">
-          {qrSvg && (
+          {qrSvg && toSafeQrDataUri(qrSvg) && (
             <div className="space-y-2 rounded-md border border-border bg-canvas p-4 text-center">
               <p className="text-sm text-ink">Scan this QR code in your authenticator app:</p>
-              <div
-                className="mx-auto flex justify-center"
-                dangerouslySetInnerHTML={{ __html: qrSvg }}
-              />
+              <div className="mx-auto flex justify-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={toSafeQrDataUri(qrSvg)!}
+                  alt="TOTP authenticator setup QR code"
+                  width={180}
+                  height={180}
+                  className="h-44 w-44 rounded border border-border bg-white p-1"
+                />
+              </div>
               {secret && (
                 <p className="break-all text-xs text-muted">
                   Manual key: <span className="font-mono text-ink">{secret}</span>

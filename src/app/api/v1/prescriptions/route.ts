@@ -8,6 +8,7 @@ import {
 import { findAllergyMatches } from '@/lib/clinical/allergy-check';
 import { createPrescriptionSchema } from '@/lib/contracts';
 import { resolveAuthorizedPatient } from '@/lib/patient-access';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/rate-limit';
 import { apiError, createRequestId, extractClientIp, verifySameOrigin } from '@/lib/security';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import type { Json } from '@/types/database';
@@ -24,6 +25,11 @@ export async function POST(request: Request) {
   }
   if (!hasAllowedRole(auth.actor, ['doctor'])) {
     return apiError('FORBIDDEN', 'Only verified doctors may issue prescriptions', 403, requestId);
+  }
+
+  const rl = await checkRateLimit('ai', auth.actor.userId);
+  if (!rl.allowed) {
+    return rateLimitErrorResponse(rl, requestId, 'Too many prescription requests');
   }
 
   const routeKey = '/api/v1/prescriptions';

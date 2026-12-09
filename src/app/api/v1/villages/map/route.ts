@@ -1,9 +1,14 @@
 import { NextResponse } from 'next/server';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/rate-limit';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
-import { apiError, createRequestId } from '@/lib/security';
+import { apiError, createRequestId, extractClientIp } from '@/lib/security';
 
-export async function GET() {
+export async function GET(request: Request) {
   const requestId = createRequestId();
+  const rl = await checkRateLimit('public', extractClientIp(request));
+  if (!rl.allowed) {
+    return rateLimitErrorResponse(rl, requestId);
+  }
   try {
     const admin = createAdminSupabaseClient();
     const todayIso = new Date().toISOString().slice(0, 10);

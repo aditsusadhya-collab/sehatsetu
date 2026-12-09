@@ -6,6 +6,7 @@ import {
   storeIdempotency,
 } from '@/lib/auth';
 import { dispenseStockSchema } from '@/lib/contracts';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/rate-limit';
 import { apiError, createRequestId, extractClientIp, verifySameOrigin } from '@/lib/security';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 
@@ -21,6 +22,11 @@ export async function POST(request: Request) {
   }
   if (!hasAllowedRole(auth.actor, ['pharmacist'])) {
     return apiError('FORBIDDEN', 'Only verified pharmacists can dispense stock', 403, requestId);
+  }
+
+  const rl = await checkRateLimit('ai', auth.actor.userId);
+  if (!rl.allowed) {
+    return rateLimitErrorResponse(rl, requestId, 'Too many dispense requests');
   }
 
   const routeKey = '/api/v1/dispense';

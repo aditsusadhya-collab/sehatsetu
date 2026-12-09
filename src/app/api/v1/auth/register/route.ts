@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { registerSchema } from '@/lib/contracts';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/rate-limit';
 import { apiError, createRequestId, extractClientIp, logOperationalEvent, verifySameOrigin } from '@/lib/security';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 
@@ -14,7 +14,11 @@ export async function POST(request: Request) {
   const ip = extractClientIp(request);
   const rl = await checkRateLimit('register', ip);
   if (!rl.allowed) {
-    return apiError('RATE_LIMITED', 'Too many registration attempts. Please try again shortly.', 429, requestId);
+    return rateLimitErrorResponse(
+      rl,
+      requestId,
+      'Too many registration attempts. Please try again shortly.'
+    );
   }
 
   let body: unknown;
@@ -53,11 +57,7 @@ export async function POST(request: Request) {
   });
 
   if (authCreateError || !createdAuth.user) {
-    const message =
-      authCreateError?.message?.toLowerCase().includes('already')
-        ? 'An account with this email already exists'
-        : 'Unable to create authentication account';
-    return apiError('AUTH_CREATE_FAILED', message, 400, requestId);
+    return apiError('AUTH_CREATE_FAILED', 'Unable to complete account registration with those details', 400, requestId);
   }
 
   const { data: profileRows, error: rpcError } = await admin

@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import { Source_Sans_3, Noto_Sans_Devanagari } from 'next/font/google';
+import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
 import './globals.css';
+
+export const dynamic = 'force-dynamic';
 
 const sourceSans = Source_Sans_3({
   subsets: ['latin'],
@@ -31,11 +34,7 @@ export default function RootLayout({
     <html lang="en" className={`${sourceSans.variable} ${devanagari.variable}`}>
       <body className="font-sans text-base text-ink bg-canvas">
         {children}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); }); }`,
-          }}
-        />
+        <ServiceWorkerRegister />
       </body>
     </html>
   );

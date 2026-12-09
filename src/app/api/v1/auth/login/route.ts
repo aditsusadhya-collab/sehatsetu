@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { loginSchema } from '@/lib/contracts';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkRateLimit, rateLimitErrorResponse } from '@/lib/rate-limit';
 import { apiError, createRequestId, extractClientIp, logOperationalEvent, verifySameOrigin } from '@/lib/security';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   const ip = extractClientIp(request);
   const rl = await checkRateLimit('login', ip);
   if (!rl.allowed) {
-    return apiError('RATE_LIMITED', 'Too many login attempts. Please wait a minute.', 429, requestId);
+    return rateLimitErrorResponse(rl, requestId, 'Too many login attempts. Please wait a minute.');
   }
 
   let body: unknown;
