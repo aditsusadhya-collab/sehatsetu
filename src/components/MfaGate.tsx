@@ -161,7 +161,7 @@ export function MfaGate({ role, onVerified }: MfaGateProps) {
           <button
             type="submit"
             disabled={submitting}
-            className="min-h-11 w-full rounded-md bg-primary px-4 py-2 text-base font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+            className="min-h-11 w-full rounded bg-primary px-4 py-2 text-base font-medium text-white hover:bg-primary-dark disabled:opacity-60"
           >
             {submitting ? 'Verifying...' : 'Verify MFA Code'}
           </button>

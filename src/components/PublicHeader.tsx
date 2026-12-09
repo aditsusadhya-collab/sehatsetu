@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { Language } from '@/types/database';
 import { getCopy } from '@/lib/i18n';
+import { Icon } from '@/components/Icon';
 
 interface PublicHeaderProps {
   lang: Language;
@@ -17,72 +18,83 @@ export function PublicHeader({ lang, onToggleLang }: PublicHeaderProps) {
 
   return (
     <header className="border-b border-border bg-surface">
-      {/* Civic tricolor top hairline */}
-      <div className="grid h-1 w-full grid-cols-3">
-        <div className="bg-gov-saffron" />
-        <div className="bg-surface" />
-        <div className="bg-gov-green" />
-      </div>
+      {/* Accent civic rule */}
+      <div className="h-1 w-full bg-gov-saffron" />
 
-      {/* Official civic utility bar */}
+      {/* Civic utility bar */}
       <div className="bg-primary-dark px-4 py-2 text-white">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 text-sm">
-          <span>
-            {lang === 'hi'
-              ? 'ग्रामीण निरंतर स्वास्थ्य सेवा पोर्टल · हर 15 दिन डॉक्टर परामर्श'
-              : 'Rural Continuity-of-Care Portal · 15-Day Doctor Visit Network'}
+          <span className="inline-flex items-center gap-2">
+            <Icon name="hospital" size={16} />
+            <span>
+              {lang === 'hi'
+                ? 'ग्रामीण निरंतर स्वास्थ्य सेवा पोर्टल · हर 15 दिन डॉक्टर परामर्श'
+                : 'Rural Continuity-of-Care Portal · 15-Day Doctor Visit Network'}
+            </span>
           </span>
-          <Link href="/emergency" className="font-medium underline text-white">
-            {t.emergencyBanner}
+          <Link
+            href="/emergency"
+            className="inline-flex items-center gap-1.5 font-medium underline text-white"
+          >
+            <Icon name="ambulance" size={16} />
+            <span>{t.emergencyBanner}</span>
           </Link>
         </div>
       </div>
 
       {/* Main navigation bar */}
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <Link href="/" className="flex items-center gap-2">
-          <span className="inline-flex h-9 w-9 items-center justify-center rounded-md bg-primary-dark text-sm font-semibold text-white">
-            SS
-          </span>
+        <Link href="/" className="flex items-center gap-2.5">
+          <svg
+            viewBox="0 0 36 36"
+            className="h-9 w-9 shrink-0"
+            aria-hidden="true"
+          >
+            <rect width="36" height="36" rx="6" fill="#3C4818" />
+            <rect x="3" y="3" width="30" height="30" rx="4" fill="none" stroke="#D9730D" strokeWidth="1.5" />
+            <path d="M15 9h6v6h6v6h-6v6h-6v-6H9v-6h6z" fill="#FBF8F0" />
+          </svg>
           <div>
-            <span className="block text-xl font-semibold text-primary-dark">{t.brand}</span>
+            <span className="block font-serif text-xl font-bold text-primary-dark">{t.brand}</span>
             <span className="block text-xs text-muted">
               {lang === 'hi' ? 'प्राथमिक स्वास्थ्य एवं रेफरल सेवा' : 'Primary Health & Referral Network'}
             </span>
           </div>
         </Link>
 
-        <nav className="flex flex-wrap items-center gap-2">
+        <nav aria-label="Primary navigation" className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => onToggleLang(lang === 'en' ? 'hi' : 'en')}
-            className="min-h-11 rounded-md border border-border bg-canvas px-3 text-sm font-medium text-ink hover:bg-primary-soft"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded border border-border-strong bg-canvas px-3 text-sm font-medium text-ink hover:bg-primary-soft"
           >
-            {lang === 'en' ? 'हिंदी' : 'English'}
+            <Icon name="translate" size={16} />
+            <span>{lang === 'en' ? 'हिंदी' : 'English'}</span>
           </button>
           <Link
             href="/emergency"
-            className={`inline-flex min-h-11 items-center rounded-md border px-3 text-sm font-medium ${
+            className={`inline-flex min-h-11 items-center gap-1.5 rounded border px-3 text-sm font-medium ${
               pathname === '/emergency'
                 ? 'border-status-urgent bg-status-urgent text-white'
                 : 'border-status-urgent/40 bg-status-urgent-bg text-status-urgent'
             }`}
           >
-            {t.nav.emergency}
+            <Icon name="urgent" size={16} />
+            <span>{t.nav.emergency}</span>
           </Link>
           <Link
             href="/login"
-            className={`inline-flex min-h-11 items-center rounded-md border px-3 text-sm font-medium ${
+            className={`inline-flex min-h-11 items-center rounded border px-3 text-sm font-medium ${
               pathname === '/login'
                 ? 'border-primary-dark bg-primary-soft text-primary-dark'
-                : 'border-border bg-surface text-ink hover:bg-canvas'
+                : 'border-border-strong bg-surface text-ink hover:bg-canvas'
             }`}
           >
             {t.nav.login}
           </Link>
           <Link
             href="/register"
-            className={`inline-flex min-h-11 items-center rounded-md px-4 text-sm font-medium ${
+            className={`inline-flex min-h-11 items-center rounded px-4 text-sm font-medium ${
               pathname === '/register'
                 ? 'bg-primary-dark text-white'
                 : 'bg-primary text-white hover:bg-primary-dark'

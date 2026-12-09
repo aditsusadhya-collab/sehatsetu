@@ -4,8 +4,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { UserRole, UserStatus } from '@/types/database';
-import { StatusBadge } from '@/components/StatusBadge';
+import { Icon, type IconName } from '@/components/Icon';
 import { MfaGate } from '@/components/MfaGate';
+import { PortalFooter } from '@/components/PortalFooter';
+import { StatusBadge } from '@/components/StatusBadge';
 
 export interface CurrentActor {
   userId: string;
@@ -18,39 +20,42 @@ export interface CurrentActor {
   mfaRequired: boolean;
 }
 
-const ROLE_NAV_LINKS: Record<UserRole, Array<{ href: string; label: string; labelHi: string }>> = {
+const ROLE_NAV_LINKS: Record<
+  UserRole,
+  Array<{ href: string; label: string; labelHi: string; icon: IconName }>
+> = {
   patient: [
-    { href: '/patient', label: 'Home', labelHi: 'होम' },
-    { href: '/patient/medicines', label: 'Medicines', labelHi: 'दवाइयाँ' },
-    { href: '/patient/vitals', label: 'Add Reading', labelHi: 'जांच दर्ज करें' },
-    { href: '/patient/checkin', label: 'Check-in', labelHi: 'साप्ताहिक जांच' },
-    { href: '/patient/appointments', label: 'Visits & Referrals', labelHi: 'दौरे और रेफरल' },
-    { href: '/patient/timeline', label: 'Timeline', labelHi: 'स्वास्थ्य टाइमलाइन' },
-    { href: '/patient/records', label: 'Upload', labelHi: 'रिकॉर्ड अपलोड' },
-    { href: '/patient/qr', label: 'My QR', labelHi: 'मेरा QR' },
-    { href: '/patient/privacy', label: 'Privacy', labelHi: 'गोपनीयता' },
+    { href: '/patient', label: 'Home', labelHi: 'होम', icon: 'hospital' },
+    { href: '/patient/medicines', label: 'Medicines', labelHi: 'दवाइयाँ', icon: 'pill' },
+    { href: '/patient/vitals', label: 'Add Reading', labelHi: 'जांच दर्ज करें', icon: 'vitals' },
+    { href: '/patient/checkin', label: 'Check-in', labelHi: 'साप्ताहिक जांच', icon: 'clipboard' },
+    { href: '/patient/appointments', label: 'Visits & Referrals', labelHi: 'दौरे और रेफरल', icon: 'referrals' },
+    { href: '/patient/timeline', label: 'Timeline', labelHi: 'स्वास्थ्य टाइमलाइन', icon: 'calendar' },
+    { href: '/patient/records', label: 'Upload', labelHi: 'रिकॉर्ड अपलोड', icon: 'upload' },
+    { href: '/patient/qr', label: 'My QR', labelHi: 'मेरा QR', icon: 'qr' },
+    { href: '/patient/privacy', label: 'Privacy', labelHi: 'गोपनीयता', icon: 'shield' },
   ],
   health_worker: [
-    { href: '/health-worker', label: 'Patients', labelHi: 'मरीज़' },
-    { href: '/health-worker/alerts', label: 'Alerts', labelHi: 'अलर्ट' },
-    { href: '/health-worker/referrals', label: 'Referrals', labelHi: 'रेफरल' },
-    { href: '/health-worker/review', label: 'Review OCR', labelHi: 'OCR समीक्षा' },
+    { href: '/health-worker', label: 'Patients', labelHi: 'मरीज़', icon: 'user' },
+    { href: '/health-worker/alerts', label: 'Alerts', labelHi: 'अलर्ट', icon: 'urgent' },
+    { href: '/health-worker/referrals', label: 'Referrals', labelHi: 'रेफरल', icon: 'referrals' },
+    { href: '/health-worker/review', label: 'Review Records', labelHi: 'दस्तावेज़ समीक्षा', icon: 'clipboard' },
   ],
   doctor: [
-    { href: '/doctor', label: 'Patients', labelHi: 'मरीज़' },
-    { href: '/doctor/queue', label: 'Visit Queue', labelHi: 'कतार' },
-    { href: '/doctor/alerts', label: 'Alerts', labelHi: 'अलर्ट' },
-    { href: '/doctor/referrals', label: 'Referrals', labelHi: 'रेफरल' },
-    { href: '/doctor/visits', label: 'Availability', labelHi: 'उपलब्धता' },
-    { href: '/doctor/scan', label: 'QR Scan', labelHi: 'QR स्कैन' },
+    { href: '/doctor', label: 'Patients', labelHi: 'मरीज़', icon: 'user' },
+    { href: '/doctor/queue', label: 'Visit Queue', labelHi: 'कतार', icon: 'stethoscope' },
+    { href: '/doctor/alerts', label: 'Alerts', labelHi: 'अलर्ट', icon: 'urgent' },
+    { href: '/doctor/referrals', label: 'Referrals', labelHi: 'रेफरल', icon: 'referrals' },
+    { href: '/doctor/visits', label: 'Availability', labelHi: 'उपलब्धता', icon: 'calendar' },
+    { href: '/doctor/scan', label: 'QR Scan', labelHi: 'QR स्कैन', icon: 'qr' },
   ],
   pharmacist: [
-    { href: '/pharmacy', label: 'Inventory & Dispense', labelHi: 'स्टॉक और वितरण' },
-    { href: '/pharmacy/expiry', label: 'Expiry', labelHi: 'एक्सपायरी' },
-    { href: '/pharmacy/forecasts', label: '30d Forecast', labelHi: '30-दिन पूर्वानुमान' },
-    { href: '/pharmacy/deliveries', label: 'Deliveries', labelHi: 'डिलीवरी' },
+    { href: '/pharmacy', label: 'Inventory & Dispense', labelHi: 'स्टॉक और वितरण', icon: 'pill' },
+    { href: '/pharmacy/expiry', label: 'Expiry', labelHi: 'एक्सपायरी', icon: 'warn' },
+    { href: '/pharmacy/forecasts', label: '30d Forecast', labelHi: '30-दिन पूर्वानुमान', icon: 'clipboard' },
+    { href: '/pharmacy/deliveries', label: 'Deliveries', labelHi: 'डिलीवरी', icon: 'truck' },
   ],
-  admin: [{ href: '/admin', label: 'Admin', labelHi: 'प्रशासन' }],
+  admin: [{ href: '/admin', label: 'Admin', labelHi: 'प्रशासन', icon: 'shield' }],
 };
 
 interface PortalShellProps {
@@ -68,9 +73,7 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
   const [loggingOut, setLoggingOut] = useState(false);
   const [langBusy, setLangBusy] = useState(false);
 
-  const loadActor = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchActor = useCallback(async () => {
     try {
       const res = await fetch('/api/v1/auth/me', { cache: 'no-store' });
       if (res.status === 401) {
@@ -82,6 +85,7 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
         setError(data?.message ?? 'Unable to load account');
         return;
       }
+      setError(null);
       setActor(data as CurrentActor);
     } catch {
       setError('Network error while checking your session');
@@ -91,8 +95,14 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
   }, [router]);
 
   useEffect(() => {
-    loadActor();
-  }, [loadActor]);
+    void fetchActor();
+  }, [fetchActor]);
+
+  function retryLoadActor() {
+    setLoading(true);
+    setError(null);
+    void fetchActor();
+  }
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -122,22 +132,26 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
   }
 
   const navLinks = ROLE_NAV_LINKS[expectedRole] ?? [];
+  const activeNav = navLinks.find((item) => item.href === pathname);
+  const lang = actor?.language ?? 'en';
 
   return (
-    <div className="min-h-screen bg-canvas">
+    <div className="flex min-h-screen flex-col bg-canvas">
       <header className="border-b border-border bg-surface">
-        <div className="grid h-1 w-full grid-cols-3">
-          <div className="bg-gov-saffron" />
-          <div className="bg-surface" />
-          <div className="bg-gov-green" />
-        </div>
+        <div className="h-1 w-full bg-gov-saffron" />
         <div className="bg-primary-dark px-4 py-3 text-white">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <Link href="/" className="text-lg font-semibold text-white">
-                {actor?.language === 'hi' ? 'सेहतसेतु' : 'SehatSetu'}
+              <Link href="/" className="flex items-center gap-2 text-white">
+                <svg viewBox="0 0 32 32" className="h-7 w-7 shrink-0" aria-hidden="true">
+                  <rect width="32" height="32" rx="5" fill="#4F5E22" />
+                  <path d="M13 8h6v5h5v6h-5v5h-6v-5H8v-6h5z" fill="#FBF8F0" />
+                </svg>
+                <span className="font-serif text-lg font-bold">
+                  {lang === 'hi' ? 'सेहतसेतु' : 'SehatSetu'}
+                </span>
               </Link>
-              <span className="rounded bg-white/15 px-2 py-0.5 text-xs text-white">
+              <span className="rounded border border-white/25 bg-white/10 px-2 py-0.5 text-xs font-medium text-white">
                 {title}
               </span>
             </div>
@@ -147,28 +161,30 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
                   type="button"
                   disabled={langBusy}
                   onClick={toggleLanguage}
-                  className="min-h-11 rounded-md border border-white/30 bg-white/10 px-3 text-sm text-white hover:bg-white/20"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded border border-white/30 bg-white/10 px-3 text-sm text-white hover:bg-white/20"
                 >
-                  {actor.language === 'en' ? 'हिंदी' : 'English'}
+                  <Icon name="translate" size={16} />
+                  <span>{actor.language === 'en' ? 'हिंदी' : 'English'}</span>
                 </button>
               )}
               <Link
                 href="/emergency"
-                className="inline-flex min-h-11 items-center rounded-md bg-status-urgent px-3 text-sm font-medium text-white"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded bg-status-urgent px-3 text-sm font-medium text-white"
               >
-                108 / 112
+                <Icon name="ambulance" size={16} />
+                <span className="font-mono tabular-nums">108 / 112</span>
               </Link>
               <button
                 type="button"
                 onClick={handleLogout}
                 disabled={loggingOut}
-                className="min-h-11 rounded-md border border-white/30 bg-surface px-3 text-sm font-medium text-primary-dark hover:bg-primary-soft"
+                className="min-h-11 rounded border border-white/30 bg-surface px-3 text-sm font-medium text-primary-dark hover:bg-primary-soft"
               >
                 {loggingOut
-                  ? actor?.language === 'hi'
+                  ? lang === 'hi'
                     ? 'साइन आउट...'
                     : 'Signing out...'
-                  : actor?.language === 'hi'
+                  : lang === 'hi'
                   ? 'साइन आउट'
                   : 'Sign Out'}
               </button>
@@ -177,7 +193,7 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
         </div>
 
         {navLinks.length > 0 && (
-          <nav className="border-t border-border bg-canvas">
+          <nav aria-label="Portal section navigation" className="border-t border-border bg-canvas">
             <div className="mx-auto flex max-w-5xl flex-wrap gap-2 px-4 py-2">
               {navLinks.map((item) => {
                 const active = pathname === item.href;
@@ -185,13 +201,14 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium ${
+                    className={`inline-flex min-h-11 items-center gap-1.5 rounded px-3 text-sm font-medium ${
                       active
                         ? 'bg-primary text-white'
                         : 'border border-border bg-surface text-ink hover:bg-primary-soft'
                     }`}
                   >
-                    {actor?.language === 'hi' ? item.labelHi : item.label}
+                    <Icon name={item.icon} size={16} />
+                    <span>{lang === 'hi' ? item.labelHi : item.label}</span>
                   </Link>
                 );
               })}
@@ -200,20 +217,42 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
         )}
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-6">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
+        <nav aria-label="Breadcrumb" className="mb-4 text-xs text-muted">
+          <ol className="flex flex-wrap items-center gap-1.5">
+            <li>
+              <Link href="/" className="underline hover:text-ink">
+                {lang === 'hi' ? 'मुख्य पृष्ठ' : 'Home'}
+              </Link>
+            </li>
+            <li aria-hidden="true">/</li>
+            <li>
+              <span>{title}</span>
+            </li>
+            {activeNav && (
+              <>
+                <li aria-hidden="true">/</li>
+                <li className="font-medium text-ink">
+                  {lang === 'hi' ? activeNav.labelHi : activeNav.label}
+                </li>
+              </>
+            )}
+          </ol>
+        </nav>
+
         {loading && (
-          <div className="rounded-lg border border-border bg-surface p-6 text-base text-muted">
-            Loading portal...
+          <div className="rounded-md border border-border bg-surface p-6 text-base text-muted" aria-busy="true">
+            {lang === 'hi' ? 'पोर्टल लोड हो रहा है...' : 'Loading portal...'}
           </div>
         )}
 
         {!loading && error && (
-          <div className="rounded-lg border border-status-urgent/30 bg-status-urgent-bg p-6">
+          <div className="rounded-md border border-status-urgent/35 bg-status-urgent-bg p-6">
             <p className="mb-3 text-base text-status-urgent">{error}</p>
             <button
               type="button"
-              onClick={loadActor}
-              className="min-h-11 rounded-md bg-primary px-4 py-2 text-sm text-white"
+              onClick={retryLoadActor}
+              className="min-h-11 rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary-dark"
             >
               Retry
             </button>
@@ -221,17 +260,17 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
         )}
 
         {!loading && !error && actor && actor.role !== expectedRole && (
-          <div className="rounded-lg border border-status-urgent/30 bg-surface p-6">
-            <div className="mb-2 flex items-center gap-2">
+          <div className="rounded-md border border-status-urgent/35 bg-surface p-6">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
               <StatusBadge tone="urgent" label="Access Denied" />
-              <h1 className="text-lg font-semibold text-ink">Wrong portal for your role</h1>
+              <h1 className="font-serif text-lg font-semibold text-ink">Wrong portal for your role</h1>
             </div>
             <p className="mb-4 text-base text-muted">
               You are signed in as <span className="font-medium text-ink">{actor.role}</span>.
             </p>
             <Link
               href={`/${actor.role === 'health_worker' ? 'health-worker' : actor.role}`}
-              className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 py-2 text-sm text-white"
+              className="inline-flex min-h-11 items-center rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary-dark"
             >
               Go to your portal
             </Link>
@@ -239,13 +278,13 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
         )}
 
         {!loading && !error && actor && actor.role === expectedRole && actor.status !== 'active' && (
-          <div className="rounded-lg border border-border bg-surface p-6">
-            <div className="mb-3 flex items-center gap-2">
+          <div className="rounded-md border border-border bg-surface p-6">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
               <StatusBadge
                 tone={actor.status === 'pending' ? 'warn' : 'urgent'}
                 label={actor.status === 'pending' ? 'Pending Approval' : 'Suspended'}
               />
-              <h1 className="text-lg font-semibold text-ink">Account Not Active</h1>
+              <h1 className="font-serif text-lg font-semibold text-ink">Account Not Active</h1>
             </div>
             <p className="text-base text-muted">
               {actor.status === 'pending'
@@ -262,7 +301,7 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
           actor.status === 'active' &&
           actor.mfaRequired &&
           (actor.role === 'admin' || actor.role === 'doctor') && (
-            <MfaGate role={actor.role} onVerified={loadActor} />
+            <MfaGate role={actor.role} onVerified={retryLoadActor} />
           )}
 
         {!loading &&
@@ -273,6 +312,8 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
           !actor.mfaRequired &&
           children(actor)}
       </main>
+
+      <PortalFooter lang={lang} />
     </div>
   );
 }

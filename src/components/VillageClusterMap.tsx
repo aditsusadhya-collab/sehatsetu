@@ -3,9 +3,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { Language } from '@/types/database';
+import { Icon } from '@/components/Icon';
 import { StatusBadge } from '@/components/StatusBadge';
 
-interface VillageMapNode {
+export interface VillageMapItem {
   id: string;
   sectorCode: string;
   name: string;
@@ -15,7 +16,6 @@ interface VillageMapNode {
   nextVisitDate: string | null;
 }
 
-// Hardcoded offline schematic coordinates for up to 6 village sectors (no satellite tiles)
 const SECTOR_BOXES = [
   { x: 20, y: 20, w: 170, h: 95 },
   { x: 215, y: 20, w: 170, h: 95 },
@@ -23,80 +23,92 @@ const SECTOR_BOXES = [
   { x: 20, y: 155, w: 170, h: 95 },
   { x: 215, y: 155, w: 170, h: 95 },
   { x: 410, y: 155, w: 170, h: 95 },
-] as const;
+];
 
 export function VillageClusterMap({ lang }: { lang: Language }) {
-  const [villages, setVillages] = useState<VillageMapNode[]>([]);
+  const [villages, setVillages] = useState<VillageMapItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadMap = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchMap = useCallback(async () => {
     try {
       const res = await fetch('/api/v1/villages/map', { cache: 'no-store' });
-      const json = await res.json();
+      const data = await res.json();
       if (!res.ok) {
-        setError(json?.message ?? 'Unable to load village cluster map');
+        setError(data?.message ?? 'Unable to load village cluster map');
         return;
       }
-      const items = (json.items ?? []).slice(0, 6) as VillageMapNode[];
-      setVillages(items);
+      const items = (data.items as VillageMapItem[]) ?? [];
+      setError(null);
+      setVillages(items.slice(0, 6));
       if (items.length > 0) {
         setSelectedId((prev) => prev ?? items[0]!.id);
       }
     } catch {
-      setError('Unable to reach server for village directory');
+      setError('Unable to reach server for village cluster map');
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadMap();
-  }, [loadMap]);
+    void fetchMap();
+  }, [fetchMap]);
+
+  function retryMap() {
+    setLoading(true);
+    setError(null);
+    void fetchMap();
+  }
 
   const selected = villages.find((v) => v.id === selectedId) ?? villages[0] ?? null;
 
   return (
-    <section className="rounded-lg border border-border bg-surface p-5">
+    <section className="rounded-md border border-border bg-surface p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div>
-          <h2 className="text-lg font-semibold text-primary-dark">
-            {lang === 'hi'
-              ? 'गाँव क्लस्टर मानचित्र (डेमो क्षेत्र)'
-              : 'Village Cluster Schematic Map (Demo Sectors)'}
+          <h2 className="flex items-center gap-2 font-serif text-xl font-semibold text-primary-dark">
+            <Icon name="pin" size={20} />
+            <span>
+              {lang === 'hi'
+                ? 'गाँव क्लस्टर योजना मानचित्र (6 डेमो सेक्टर)'
+                : 'Village Cluster Schematic Map (6 Demo Sectors)'}
+            </span>
           </h2>
           <p className="text-sm text-muted">
             {lang === 'hi'
-              ? 'बिना सैटेलाइट डेटा के ऑफलाइन-सुरक्षित 6 गाँव सेक्टर'
-              : 'Offline-safe 6-village primary health cluster without external satellite dependencies'}
+              ? 'ऑफ़लाइन-सुरक्षित डेमो सेक्टर नक्शा (सैटेलाइट डेटा के बिना) — हर 15 दिन डॉक्टर दौरा और फार्मेसी कवरेज देखने के लिए सेक्टर चुनें।'
+              : 'Offline-safe hardcoded schematic grid (no external satellite tiles) — select a sector to view its 15-day doctor camp and pharmacy status.'}
           </p>
         </div>
         <StatusBadge
           tone="neutral"
-          label={lang === 'hi' ? `${villages.length} सेक्टर` : `${villages.length} Sectors`}
+          label={lang === 'hi' ? 'डेमो क्षेत्र' : 'Demo Region'}
         />
       </div>
 
       {loading && (
-        <p className="py-6 text-sm text-muted">
-          {lang === 'hi' ? 'मानचित्र लोड हो रहा है...' : 'Loading village cluster map...'}
-        </p>
+        <div className="rounded border border-border bg-canvas p-4 text-sm text-muted" aria-busy="true">
+          {lang === 'hi' ? 'सेक्टर मानचित्र लोड हो रहा है...' : 'Loading village cluster map...'}
+        </div>
       )}
 
       {!loading && error && (
-        <div className="rounded-md border border-status-urgent/30 bg-status-urgent-bg p-4 text-sm text-status-urgent">
-          {error}{' '}
-          <button type="button" onClick={loadMap} className="font-medium underline">
-            Retry
+        <div className="rounded border border-status-urgent/35 bg-status-urgent-bg p-4">
+          <p className="mb-2 text-sm text-status-urgent">{error}</p>
+          <button
+            type="button"
+            onClick={retryMap}
+            className="min-h-11 rounded bg-primary px-4 text-sm font-medium text-white hover:bg-primary-dark"
+          >
+            {lang === 'hi' ? 'पुनः प्रयास करें' : 'Retry'}
           </button>
         </div>
       )}
 
       {!loading && !error && villages.length === 0 && (
-        <p className="py-4 text-sm text-muted">
+        <p className="rounded border border-border bg-canvas p-4 text-sm text-muted">
           {lang === 'hi'
             ? 'कोई गाँव सेक्टर उपलब्ध नहीं है। सीड स्क्रिप्ट चलाएँ।'
             : 'No village sectors configured yet. Run the seed script to populate the 6 demo sectors.'}
@@ -110,17 +122,17 @@ export function VillageClusterMap({ lang }: { lang: Language }) {
               viewBox="0 0 600 270"
               role="img"
               aria-label="Schematic map of 6 rural village sectors connected to Primary Health Centre"
-              className="w-full rounded-md border border-border bg-canvas"
+              className="w-full rounded border border-border bg-canvas"
             >
-              {/* Schematic connecting road lines */}
-              <line x1="105" y1="115" x2="105" y2="155" stroke="#94A3B8" strokeWidth="3" strokeDasharray="5 4" />
-              <line x1="300" y1="115" x2="300" y2="155" stroke="#94A3B8" strokeWidth="3" strokeDasharray="5 4" />
-              <line x1="495" y1="115" x2="495" y2="155" stroke="#94A3B8" strokeWidth="3" strokeDasharray="5 4" />
-              <line x1="190" y1="67" x2="410" y2="67" stroke="#94A3B8" strokeWidth="3" />
-              <line x1="190" y1="202" x2="410" y2="202" stroke="#94A3B8" strokeWidth="3" />
+              {/* Warm schematic connecting road lines */}
+              <line x1="105" y1="115" x2="105" y2="155" stroke="#8F866F" strokeWidth="3" strokeDasharray="5 4" />
+              <line x1="300" y1="115" x2="300" y2="155" stroke="#8F866F" strokeWidth="3" strokeDasharray="5 4" />
+              <line x1="495" y1="115" x2="495" y2="155" stroke="#8F866F" strokeWidth="3" strokeDasharray="5 4" />
+              <line x1="190" y1="67" x2="410" y2="67" stroke="#8F866F" strokeWidth="3" />
+              <line x1="190" y1="202" x2="410" y2="202" stroke="#8F866F" strokeWidth="3" />
 
               {/* Central PHC Hub indicator */}
-              <rect x="242" y="121" width="116" height="28" rx="4" fill="#1E3A8A" />
+              <rect x="242" y="121" width="116" height="28" rx="4" fill="#3C4818" />
               <text x="300" y="139" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontWeight="600">
                 15-Day PHC Hub
               </text>
@@ -148,21 +160,21 @@ export function VillageClusterMap({ lang }: { lang: Language }) {
                       y={box.y}
                       width={box.w}
                       height={box.h}
-                      rx="6"
-                      fill={isSelected ? '#E0F2FE' : '#FFFFFF'}
-                      stroke={isSelected ? '#2563EB' : '#CBD5E1'}
+                      rx="5"
+                      fill={isSelected ? '#EBF0DA' : '#FFFFFF'}
+                      stroke={isSelected ? '#4F5E22' : '#E1DAC4'}
                       strokeWidth={isSelected ? '2.5' : '1.5'}
                     />
-                    <text x={box.x + 12} y={box.y + 24} fill="#1E3A8A" fontSize="11" fontWeight="600">
+                    <text x={box.x + 12} y={box.y + 24} fill="#3C4818" fontSize="11" fontWeight="600">
                       {v.sectorCode} · {v.district}
                     </text>
-                    <text x={box.x + 12} y={box.y + 46} fill="#1F2937" fontSize="13" fontWeight="600">
+                    <text x={box.x + 12} y={box.y + 46} fill="#26231B" fontSize="13" fontWeight="600">
                       {v.name.slice(0, 22)}
                     </text>
-                    <text x={box.x + 12} y={box.y + 68} fill="#4B5563" fontSize="11">
+                    <text x={box.x + 12} y={box.y + 68} fill="#625B4A" fontSize="11">
                       {v.pharmacyName ? 'Pharmacy: Available' : 'Pharmacy: Shared Hub'}
                     </text>
-                    <text x={box.x + 12} y={box.y + 84} fill={v.nextVisitDate ? '#15803D' : '#4B5563'} fontSize="11">
+                    <text x={box.x + 12} y={box.y + 84} fill={v.nextVisitDate ? '#2E6120' : '#625B4A'} fontSize="11">
                       {v.nextVisitDate ? `Next Visit: ${v.nextVisitDate}` : '15-day camp cycle'}
                     </text>
                   </g>
@@ -172,33 +184,39 @@ export function VillageClusterMap({ lang }: { lang: Language }) {
           </div>
 
           {selected && (
-            <div className="flex flex-col justify-between rounded-md border border-border bg-canvas p-4 lg:col-span-2">
-              <div className="space-y-2">
-                <span className="inline-block rounded bg-primary-dark px-2 py-0.5 text-xs font-medium text-white">
-                  {selected.sectorCode}
-                </span>
-                <h3 className="text-lg font-semibold text-ink">{selected.name}</h3>
-                <p className="text-sm text-muted">
-                  {selected.district} · {selected.state}
+            <div className="flex flex-col justify-between rounded border border-border bg-canvas p-4 lg:col-span-2">
+              <div className="space-y-2.5">
+                <p className="font-mono text-xs font-medium uppercase tracking-wide text-primary-dark">
+                  {selected.sectorCode} · {selected.district}
                 </p>
-                <div className="space-y-1 border-t border-border pt-2 text-sm text-ink">
-                  <p>
-                    <strong>{lang === 'hi' ? 'फार्मेसी:' : 'Pharmacy:'}</strong>{' '}
-                    {selected.pharmacyName ?? 'Assigned Hub'}
-                  </p>
-                  <p>
-                    <strong>{lang === 'hi' ? 'अगला डॉक्टर दौरा:' : 'Next Doctor Visit:'}</strong>{' '}
-                    {selected.nextVisitDate ?? 'Scheduled every 15 days'}
-                  </p>
-                </div>
+                <h3 className="font-serif text-lg font-semibold text-ink">{selected.name}</h3>
+                <dl className="space-y-2 border-t border-border pt-2.5 text-sm">
+                  <div>
+                    <dt className="text-xs text-muted">{lang === 'hi' ? 'फार्मेसी' : 'Pharmacy'}</dt>
+                    <dd className="font-medium text-ink">
+                      {selected.pharmacyName ??
+                        (lang === 'hi' ? 'साझा क्लस्टर फार्मेसी' : 'Shared Cluster Pharmacy')}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted">{lang === 'hi' ? 'अगला डॉक्टर दौरा' : 'Next Doctor Visit'}</dt>
+                    <dd className="font-mono font-medium tabular-nums text-status-ok">
+                      {selected.nextVisitDate ??
+                        (lang === 'hi' ? 'नियमित 15-दिवसीय सत्र' : 'Scheduled 15-day cycle')}
+                    </dd>
+                  </div>
+                </dl>
               </div>
 
               <div className="mt-4 flex flex-col gap-2">
                 <Link
                   href={`/register?villageId=${encodeURIComponent(selected.id)}`}
-                  className="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-white hover:bg-primary-dark"
+                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-dark"
                 >
-                  {lang === 'hi' ? 'इस गाँव में पंजीकरण करें' : 'Register in This Sector'}
+                  <span>
+                    {lang === 'hi' ? 'इस सेक्टर में पंजीकरण करें' : 'Register in This Sector'}
+                  </span>
+                  <Icon name="arrowRight" size={16} />
                 </Link>
               </div>
             </div>
