@@ -1,0 +1,466 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { findAllergyMatches } from '@/lib/clinical/allergy-check';
+
+const VILLAGE_ID = '11111111-1111-4111-8111-111111111111';
+const PATIENT_ID = '22222222-2222-4222-8222-222222222222';
+const MED_SAFE_ID = 'aaaa1111-1111-4111-8111-111111111111';
+const MED_ALLERGY_ID = 'aaaa2222-2222-4222-8222-222222222222';
+
+const db = {
+  actor: {
+    authId: 'auth-doc-1',
+    userId: 'user-doc-1',
+    role: 'doctor' as 'doctor' | 'patient' | 'pharmacist',
+    status: 'active' as const,
+    fullName: 'Dr. Arvind Mishra',
+    language: 'en' as 'en' | 'hi',
+    villageIds: [VILLAGE_ID],
+    staffVerifiedAt: '2026-12-01T00:00:00Z' as string | null,
+    aal: 'aal2' as const,
+  },
+  villages: [{ id: VILLAGE_ID, name: 'Rampur Kalan', district: 'Barabanki', state: 'UP' }],
+  patients: [
+    {
+      id: PATIENT_ID,
+      user_id: 'user-pat-1',
+      village_id: VILLAGE_ID,
+      full_name: 'Meera Kumari',
+      phone: '+919000000011',
+      dob: '1978-04-12',
+      sex: 'female',
+      blood_group: 'B+',
+      emergency_contact: null,
+      qr_token_hash: null,
+      created_at: '2026-12-01T00:00:00Z',
+    },
+  ],
+  medicines: [
+    { id: MED_SAFE_ID, generic_name: 'Metformin', strength: '500 mg', form: 'tablet' },
+    { id: MED_ALLERGY_ID, generic_name: 'Amoxicillin', strength: '500 mg', form: 'capsule' },
+  ],
+  allergies: [
+    {
+      id: 'allergy-1',
+      patient_id: PATIENT_ID,
+      substance: 'Amoxicillin',
+      severity: 'severe',
+      verified_by: 'user-doc-1',
+      deleted_at: null,
+      created_at: '2026-12-01T00:00:00Z',
+    },
+  ],
+  doctorVisits: [] as Array<Record<string, unknown>>,
+  encounters: [] as Array<Record<string, unknown>>,
+  prescriptions: [] as Array<Record<string, unknown>>,
+  prescriptionItems: [] as Array<Record<string, unknown>>,
+  doseLogs: [] as Array<Record<string, unknown>>,
+  thresholds: [
+    {
+      id: 'th-def-1',
+      patient_id: null,
+      type: 'bp_systolic',
+      urgent_low: null,
+      urgent_high: 180,
+      watch_low: null,
+      watch_high: null,
+      deleted_at: null,
+    },
+  ] as Array<Record<string, unknown>>,
+  outbox: [] as Array<Record<string, unknown>>,
+  auditLog: [] as Array<Record<string, unknown>>,
+};
+
+vi.mock('@/lib/auth', () => ({
+  authenticateRequest: vi.fn(async () => ({ ok: true, actor: db.actor })),
+  hasAllowedRole: vi.fn((actor: { role: string }, roles: string[]) => roles.includes(actor.role)),
+  checkIdempotency: vi.fn(async () => null),
+  storeIdempotency: vi.fn(async () => undefined),
+}));
+
+vi.mock('@/lib/audit', () => ({
+  writeAuditLog: vi.fn(async (entry: Record<string, unknown>) => {
+    db.auditLog.push(entry);
+  }),
+}));
+
+vi.mock('@/lib/supabase/admin', () => ({
+  createAdminSupabaseClient: vi.fn(() => ({
+    schema: (schemaName: string) => ({
+      rpc: async (fnName: string, args: Record<string, unknown>) => {
+        if (fnName === 'record_encounter') {
+          const enc = {
+            id: 'eeee1111-1111-4111-8111-111111111111',
+            patient_id: args.p_patient_id,
+            doctor_id: args.p_doctor_id,
+            visit_id: args.p_visit_id,
+            complaints: args.p_complaints,
+            diagnosis: args.p_diagnosis,
+            notes: args.p_notes,
+            follow_up_on: args.p_follow_up_on,
+            deleted_at: null,
+            created_at: '2026-12-09T10:00:00Z',
+          };
+          db.encounters.push(enc);
+          return {
+            data: [
+              {
+                encounter_id: enc.id,
+                patient_id: enc.patient_id,
+                doctor_id: enc.doctor_id,
+                visit_id: enc.visit_id,
+                diagnosis: enc.diagnosis,
+                follow_up_on: enc.follow_up_on,
+                created_at: enc.created_at,
+              },
+            ],
+            error: null,
+          };
+        }
+        if (fnName === 'issue_prescription') {
+          const rxId = 'rrrr1111-1111-4111-8111-111111111111';
+          db.prescriptions.push({
+            id: rxId,
+            encounter_id: args.p_encounter_id,
+            patient_id: args.p_patient_id,
+            status: 'active',
+            deleted_at: null,
+            created_at: '2026-12-09T10:01:00Z',
+          });
+          const items = args.p_items as Array<{
+            medicineId: string;
+            dose: string;
+            timesPerDay: number;
+            unitsPerDose: number;
+            startDate: string;
+            endDate: string;
+            instructions: string;
+          }>;
+          let doseCount = 0;
+          for (const it of items) {
+            const itemId = `item-${db.prescriptionItems.length + 1}`;
+            db.prescriptionItems.push({
+              id: itemId,
+              prescription_id: rxId,
+              medicine_id: it.medicineId,
+              dose: it.dose,
+              times_per_day: it.timesPerDay,
+              units_per_dose: it.unitsPerDose,
+              start_date: it.startDate,
+              end_date: it.endDate,
+              instructions: it.instructions,
+              deleted_at: null,
+            });
+            doseCount += it.timesPerDay * 2;
+          }
+          db.outbox.push({ event_type: 'reminders.schedule' }, { event_type: 'forecast.refresh' });
+          return {
+            data: [
+              {
+                prescription_id: rxId,
+                encounter_id: args.p_encounter_id,
+                patient_id: args.p_patient_id,
+                item_count: items.length,
+                dose_log_count: doseCount,
+              },
+            ],
+            error: null,
+          };
+        }
+        if (fnName === 'upsert_patient_threshold') {
+          const row = {
+            id: 'th-custom-1',
+            patient_id: args.p_patient_id,
+            type: args.p_type,
+            urgent_low: args.p_urgent_low,
+            urgent_high: args.p_urgent_high,
+            watch_low: args.p_watch_low,
+            watch_high: args.p_watch_high,
+            deleted_at: null,
+          };
+          db.thresholds.push(row);
+          return { data: [row], error: null };
+        }
+        return { data: null, error: null };
+      },
+      from: (table: string) => {
+        const filters: Array<(row: Record<string, unknown>) => boolean> = [];
+        const applyFilters = (rows: Array<Record<string, unknown>>) =>
+          rows.filter((r) => filters.every((fn) => fn(r)));
+
+        const builder = {
+          select: () => builder,
+          eq: (col: string, val: unknown) => {
+            filters.push((r) => r[col] === val);
+            return builder;
+          },
+          neq: (col: string, val: unknown) => {
+            filters.push((r) => r[col] !== val);
+            return builder;
+          },
+          in: (col: string, vals: unknown[]) => {
+            filters.push((r) => vals.includes(r[col]));
+            return builder;
+          },
+          gte: () => builder,
+          is: (col: string, val: unknown) => {
+            filters.push((r) => (r[col] ?? null) === val);
+            return builder;
+          },
+          order: () => builder,
+          limit: () => builder,
+          range: () => builder,
+          then: (resolve: (res: { data: unknown; count: number; error: null }) => void) => {
+            const rows = applyFilters(getTable(schemaName, table));
+            resolve({ data: rows, count: rows.length, error: null });
+          },
+          maybeSingle: async () => {
+            const rows = applyFilters(getTable(schemaName, table));
+            return { data: rows[0] ?? null, error: null };
+          },
+          insert: (row: Record<string, unknown>) => {
+            const created = {
+              id: `visit-${db.doctorVisits.length + 1}`,
+              created_at: '2026-12-09T09:00:00Z',
+              deleted_at: null,
+              ...row,
+            };
+            getTable(schemaName, table).push(created);
+            return {
+              select: () => ({
+                single: async () => ({ data: created, error: null }),
+              }),
+            };
+          },
+        };
+        return builder;
+      },
+    }),
+  })),
+}));
+
+function getTable(schema: string, table: string): Array<Record<string, unknown>> {
+  if (schema === 'core' && table === 'villages') return db.villages;
+  if (schema === 'core' && table === 'patients') return db.patients;
+  if (schema === 'pharmacy' && table === 'medicines') return db.medicines;
+  if (schema === 'clinical' && table === 'allergies') return db.allergies;
+  if (schema === 'clinical' && table === 'doctor_visits') return db.doctorVisits;
+  if (schema === 'clinical' && table === 'encounters') return db.encounters;
+  if (schema === 'clinical' && table === 'prescriptions') return db.prescriptions;
+  if (schema === 'clinical' && table === 'prescription_items') return db.prescriptionItems;
+  if (schema === 'clinical' && table === 'thresholds') return db.thresholds;
+  return [];
+}
+
+import { GET as getDoctorQueue } from '@/app/api/v1/doctor/queue/route';
+import { POST as createDoctorVisit } from '@/app/api/v1/doctor-visits/route';
+import { POST as createEncounter } from '@/app/api/v1/encounters/route';
+import { POST as createPrescription } from '@/app/api/v1/prescriptions/route';
+import { PUT as putThresholds } from '@/app/api/v1/patients/[id]/thresholds/route';
+import { GET as getPatientSummary } from '@/app/api/v1/patients/[id]/summary/route';
+import { GET as getPatientTimeline } from '@/app/api/v1/patients/[id]/timeline/route';
+
+describe('Allergy warning logic', () => {
+  it('detects verified allergy matches and ignores unverified ones', () => {
+    const matches = findAllergyMatches(
+      [{ medicineId: MED_ALLERGY_ID, genericName: 'Amoxicillin' }],
+      [
+        { substance: 'Amoxicillin', severity: 'severe', verifiedBy: 'doc-1' },
+        { substance: 'Metformin', severity: 'mild', verifiedBy: null },
+      ]
+    );
+    expect(matches).toHaveLength(1);
+    expect(matches[0]?.allergySubstance).toBe('Amoxicillin');
+
+    const unverifiedOnly = findAllergyMatches(
+      [{ medicineId: MED_SAFE_ID, genericName: 'Metformin' }],
+      [{ substance: 'Metformin', severity: 'mild', verifiedBy: null }]
+    );
+    expect(unverifiedOnly).toHaveLength(0);
+  });
+});
+
+describe('Phase 3 Gate: doctor completes visit with allergy check and patient sees it', () => {
+  beforeEach(() => {
+    db.doctorVisits.length = 0;
+    db.encounters.length = 0;
+    db.prescriptions.length = 0;
+    db.prescriptionItems.length = 0;
+    db.outbox.length = 0;
+    db.auditLog.length = 0;
+    db.actor = {
+      authId: 'auth-doc-1',
+      userId: 'user-doc-1',
+      role: 'doctor',
+      status: 'active',
+      fullName: 'Dr. Arvind Mishra',
+      language: 'en',
+      villageIds: [VILLAGE_ID],
+      staffVerifiedAt: '2026-12-01T00:00:00Z',
+      aal: 'aal2',
+    };
+  });
+
+  it('blocks pharmacist from doctor queue & encounters', async () => {
+    db.actor.role = 'pharmacist';
+    const qRes = await getDoctorQueue(new Request('http://localhost:3000/api/v1/doctor/queue'));
+    expect(qRes.status).toBe(403);
+
+    const eRes = await createEncounter(
+      new Request('http://localhost:3000/api/v1/encounters', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          patientId: PATIENT_ID,
+          complaints: 'Fever',
+          diagnosis: 'Viral',
+        }),
+      })
+    );
+    expect(eRes.status).toBe(403);
+  });
+
+  it('completes doctor visit, warns on allergy, issues safe Rx, and displays to patient', async () => {
+    // 1. Doctor schedules village visit
+    const visitRes = await createDoctorVisit(
+      new Request('http://localhost:3000/api/v1/doctor-visits', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          villageId: VILLAGE_ID,
+          date: '2026-12-10',
+          status: 'scheduled',
+        }),
+      })
+    );
+    expect(visitRes.status).toBe(201);
+
+    // 2. Doctor checks visit queue
+    const queueRes = await getDoctorQueue(new Request('http://localhost:3000/api/v1/doctor/queue'));
+    expect(queueRes.status).toBe(200);
+    const queueJson = await queueRes.json();
+    expect(queueJson.items[0]?.patientId).toBe(PATIENT_ID);
+
+    // 3. Doctor records encounter
+    const encRes = await createEncounter(
+      new Request('http://localhost:3000/api/v1/encounters', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          patientId: PATIENT_ID,
+          complaints: 'Elevated fasting glucose',
+          diagnosis: 'Type 2 Diabetes',
+          notes: 'Follow up in 15 days',
+          followUpOn: '2026-12-25',
+        }),
+      })
+    );
+    expect(encRes.status).toBe(201);
+    const encJson = await encRes.json();
+
+    // 4. Attempting to prescribe Amoxicillin triggers 409 ALLERGY_WARNING
+    const blockedRx = await createPrescription(
+      new Request('http://localhost:3000/api/v1/prescriptions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          encounterId: encJson.encounterId,
+          patientId: PATIENT_ID,
+          items: [
+            {
+              medicineId: MED_ALLERGY_ID,
+              dose: '500 mg',
+              timesPerDay: 2,
+              unitsPerDose: 1,
+              startDate: '2026-12-09',
+              endDate: '2026-12-14',
+              instructions: 'After meals',
+            },
+          ],
+        }),
+      })
+    );
+    expect(blockedRx.status).toBe(409);
+    const blockedJson = await blockedRx.json();
+    expect(blockedJson.code).toBe('ALLERGY_WARNING');
+
+    // 5. Doctor prescribes Metformin (safe) -> 201 + outbox reminders/forecast
+    const okRx = await createPrescription(
+      new Request('http://localhost:3000/api/v1/prescriptions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          encounterId: encJson.encounterId,
+          patientId: PATIENT_ID,
+          items: [
+            {
+              medicineId: MED_SAFE_ID,
+              dose: '500 mg',
+              timesPerDay: 2,
+              unitsPerDose: 1,
+              startDate: '2026-12-09',
+              endDate: '2026-12-23',
+              instructions: 'With breakfast and dinner',
+            },
+          ],
+        }),
+      })
+    );
+    expect(okRx.status).toBe(201);
+    const okRxJson = await okRx.json();
+    expect(okRxJson.itemCount).toBe(1);
+    expect(db.outbox.some((o) => o.event_type === 'reminders.schedule')).toBe(true);
+    expect(db.outbox.some((o) => o.event_type === 'forecast.refresh')).toBe(true);
+
+    // 6. Doctor customizes patient BP threshold
+    const thRes = await putThresholds(
+      new Request(`http://localhost:3000/api/v1/patients/${PATIENT_ID}/thresholds`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          thresholds: [
+            {
+              type: 'bp_systolic',
+              urgentLow: null,
+              urgentHigh: 170,
+              watchLow: null,
+              watchHigh: 150,
+            },
+          ],
+        }),
+      }),
+      { params: Promise.resolve({ id: PATIENT_ID }) }
+    );
+    expect(thRes.status).toBe(200);
+
+    // 7. Patient views summary and timeline and sees the completed encounter + prescription
+    db.actor = {
+      authId: 'auth-pat-1',
+      userId: 'user-pat-1',
+      role: 'patient',
+      status: 'active',
+      fullName: 'Meera Kumari',
+      language: 'hi',
+      villageIds: [],
+      staffVerifiedAt: null,
+      aal: 'aal1' as unknown as 'aal2',
+    };
+
+    const sumRes = await getPatientSummary(
+      new Request(`http://localhost:3000/api/v1/patients/${PATIENT_ID}/summary`),
+      { params: Promise.resolve({ id: PATIENT_ID }) }
+    );
+    expect(sumRes.status).toBe(200);
+    const sumJson = await sumRes.json();
+    expect(sumJson.encounters[0]?.diagnosis).toBe('Type 2 Diabetes');
+    expect(sumJson.prescriptions[0]?.items[0]?.genericName).toBe('Metformin');
+
+    const tlRes = await getPatientTimeline(
+      new Request(`http://localhost:3000/api/v1/patients/${PATIENT_ID}/timeline`),
+      { params: Promise.resolve({ id: PATIENT_ID }) }
+    );
+    expect(tlRes.status).toBe(200);
+    const tlJson = await tlRes.json();
+    expect(tlJson.items.some((i: { kind: string }) => i.kind === 'encounter')).toBe(true);
+    expect(tlJson.items.some((i: { kind: string }) => i.kind === 'prescription')).toBe(true);
+  });
+});

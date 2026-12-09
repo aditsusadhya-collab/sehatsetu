@@ -1,0 +1,210 @@
+'use client';
+
+import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { StatusBadge } from '@/components/StatusBadge';
+
+export interface AlertRow {
+  id: string;
+  patientId: string;
+  patientName: string;
+  severity: 'watch' | 'urgent';
+  reason: string;
+  status: 'open' | 'acknowledged' | 'escalated' | 'resolved';
+  resolutionNote: string | null;
+  escalatedAt: string | null;
+  createdAt: string;
+}
+
+export function AlertsQueueView({
+  patientBaseHref,
+}: {
+  patientBaseHref: '/doctor/patients' | '/health-worker/patients';
+}) {
+  const [alerts, setAlerts] = useState<AlertRow[]>([]);
+  const [filterOpenOnly, setFilterOpenOnly] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const loadAlerts = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const qs = filterOpenOnly ? '?status=open,escalated,acknowledged&limit=50' : '?limit=50';
+      const res = await fetch(`/api/v1/alerts${qs}`, { cache: 'no-store' });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json?.message ?? 'Unable to load alerts');
+        return;
+      }
+      setAlerts((json.items ?? []) as AlertRow[]);
+    } catch {
+      setError('Network error loading alerts');
+    } finally {
+      setLoading(false);
+    }
+  }, [filterOpenOnly]);
+
+  useEffect(() => {
+    loadAlerts();
+  }, [loadAlerts]);
+
+  async function updateAlert(alertId: string, status: 'acknowledged' | 'resolved') {
+    setBusyId(alertId);
+    setError(null);
+    setSuccess(null);
+    try {
+      const res = await fetch(`/api/v1/alerts/${alertId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': crypto.randomUUID(),
+        },
+        body: JSON.stringify({
+          status,
+          resolutionNote: status === 'resolved' ? notes[alertId] ?? '' : undefined,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json?.message ?? 'Unable to update alert');
+        return;
+      }
+      setSuccess(`Alert marked ${json.status}.`);
+      await loadAlerts();
+    } catch {
+      setError('Network error updating alert');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface p-5">
+        <div>
+          <h1 className="text-xl font-semibold text-ink">Clinical Alerts</h1>
+          <p className="text-sm text-muted">
+            Urgent readings and symptoms appear immediately. Unacknowledged urgent alerts escalate after 15 minutes.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setFilterOpenOnly((v) => !v)}
+            className="min-h-11 rounded-md border border-border bg-canvas px-3 text-sm text-ink"
+          >
+            {filterOpenOnly ? 'Show Resolved Too' : 'Active Alerts Only'}
+          </button>
+          <button
+            type="button"
+            onClick={loadAlerts}
+            className="min-h-11 rounded-md border border-border bg-surface px-3 text-sm text-ink"
+          >
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="rounded-md border border-status-urgent/30 bg-status-urgent-bg p-4 text-sm text-status-urgent">
+          {error}
+        </div>
+      )}
+      {success && (
+        <div className="rounded-md border border-status-ok/30 bg-status-ok-bg p-4 text-sm text-status-ok">
+          {success}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="rounded-lg border border-border bg-surface p-6 text-base text-muted">
+          Loading alerts...
+        </div>
+      ) : alerts.length === 0 ? (
+        <div className="rounded-lg border border-border bg-surface p-6 text-base text-muted">
+          No alerts matching this filter.
+        </div>
+      ) : (
+        alerts.map((a) => (
+          <div key={a.id} className="rounded-lg border border-border bg-surface p-5 space-y-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-medium text-ink">{a.patientName}</h2>
+                <p className="text-base text-ink">{a.reason}</p>
+                <p className="text-xs text-muted">
+                  Raised: {new Date(a.createdAt).toLocaleString()}
+                  {a.escalatedAt ? ` · Escalated: ${new Date(a.escalatedAt).toLocaleString()}` : ''}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <StatusBadge
+                  tone={a.severity === 'urgent' ? 'urgent' : 'warn'}
+                  label={a.severity === 'urgent' ? 'Urgent' : 'Watch'}
+                />
+                <StatusBadge
+                  tone={
+                    a.status === 'resolved'
+                      ? 'ok'
+                      : a.status === 'escalated' || a.status === 'open'
+                      ? 'urgent'
+                      : 'warn'
+                  }
+                  label={a.status}
+                />
+              </div>
+            </div>
+
+            {a.resolutionNote && (
+              <p className="rounded bg-canvas p-2 text-sm text-muted">
+                Resolution note: {a.resolutionNote}
+              </p>
+            )}
+
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+              <Link
+                href={`${patientBaseHref}/${a.patientId}`}
+                className="inline-flex min-h-11 items-center justify-center rounded-md border border-border bg-canvas px-4 text-sm font-medium text-primary"
+              >
+                Open Patient Record
+              </Link>
+
+              {a.status !== 'resolved' && (
+                <>
+                  {(a.status === 'open' || a.status === 'escalated') && (
+                    <button
+                      type="button"
+                      disabled={busyId === a.id}
+                      onClick={() => updateAlert(a.id, 'acknowledged')}
+                      className="min-h-11 rounded-md bg-primary px-4 text-sm font-medium text-white disabled:opacity-60"
+                    >
+                      Acknowledge
+                    </button>
+                  )}
+                  <input
+                    type="text"
+                    value={notes[a.id] ?? ''}
+                    onChange={(e) => setNotes((prev) => ({ ...prev, [a.id]: e.target.value }))}
+                    placeholder="Resolution note..."
+                    className="min-h-11 flex-1 rounded-md border border-border bg-surface px-3 text-sm text-ink"
+                  />
+                  <button
+                    type="button"
+                    disabled={busyId === a.id}
+                    onClick={() => updateAlert(a.id, 'resolved')}
+                    className="min-h-11 rounded-md border border-status-ok/40 bg-status-ok-bg px-4 text-sm font-medium text-status-ok disabled:opacity-60"
+                  >
+                    Resolve
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        ))
+      )}
+    </div>
+  );
+}

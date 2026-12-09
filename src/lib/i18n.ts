@@ -1,0 +1,160 @@
+import type { Language } from '@/types/database';
+
+export const copy = {
+  en: {
+    brand: 'SehatSetu',
+    tagline: 'Rural Continuity of Care — Every 15 Days & Every Day Between',
+    emergencyBanner: 'Emergency? Call 108 (Ambulance) or 112 (National Emergency) immediately.',
+    nav: {
+      home: 'Home',
+      emergency: 'Emergency Numbers',
+      login: 'Sign In',
+      register: 'Register',
+      logout: 'Sign Out',
+    },
+    landing: {
+      title: 'Connected village healthcare between doctor visits',
+      subtitle:
+        'A doctor visits once every 15 days. SehatSetu keeps patient records, medicine reminders, urgent vital alerts, referrals, and village pharmacy stock connected all month.',
+      getStarted: 'Create Account',
+      signIn: 'Sign In to Portal',
+      emergencyCta: 'View Emergency Numbers (Works Offline)',
+      rolesTitle: 'Who uses SehatSetu',
+      roles: [
+        {
+          title: 'Patients',
+          desc: 'Keep your health QR, prescriptions, reminders, vitals, and referrals in one place.',
+        },
+        {
+          title: 'Health Workers',
+          desc: 'Register village patients, verify uploaded records, and respond to urgent alerts.',
+        },
+        {
+          title: 'Doctors',
+          desc: 'Review 15-day history, record encounters, prescribe safely, and track referrals.',
+        },
+        {
+          title: 'Pharmacists & Admin',
+          desc: 'Track batch expiry, dispense medicines, forecast demand, and verify staff.',
+        },
+      ],
+    },
+    auth: {
+      loginTitle: 'Sign In to SehatSetu',
+      registerTitle: 'Create Your SehatSetu Account',
+      email: 'Email address',
+      password: 'Password',
+      fullName: 'Full name',
+      phone: 'Mobile number',
+      role: 'Account role',
+      village: 'Village',
+      language: 'Preferred language',
+      registrationNo: 'Registration / License number',
+      dob: 'Date of birth (optional)',
+      sex: 'Sex (optional)',
+      emergencyContact: 'Emergency contact (optional)',
+      submitLogin: 'Sign In',
+      submitRegister: 'Create Account',
+      pendingNotice:
+        'Your staff account is created and awaiting administrator approval before you can access patient or pharmacy portals.',
+    },
+    emergency: {
+      title: 'Emergency Helplines',
+      subtitle: 'Available anytime — saved on your device even if the network is down.',
+      numbers: [
+        { number: '108', label: 'Emergency Ambulance (Free 24x7)' },
+        { number: '112', label: 'National Emergency Helpline' },
+        { number: '104', label: 'State Health Helpline & Medical Advice' },
+        { number: '102', label: 'Maternal & Child Health Ambulance' },
+      ],
+      warningSignsTitle: 'Call 108 / 112 immediately if you notice:',
+      warningSigns: [
+        'Chest pain or tightness',
+        'Severe breathlessness',
+        'Sudden one-sided weakness or slurred speech',
+        'Confusion or fainting',
+        'Blood pressure >= 180/120 or blood glucose < 70 or > 300 mg/dL',
+      ],
+    },
+  },
+  hi: {
+    brand: 'सेहतसेतु',
+    tagline: 'ग्रामीण निरंतर स्वास्थ्य सेवा — हर 15 दिन और उसके बीच हर दिन',
+    emergencyBanner: 'आपातकाल? तुरंत 108 (एम्बुलेंस) या 112 (राष्ट्रीय आपातकालीन सेवा) पर कॉल करें।',
+    nav: {
+      home: 'होम',
+      emergency: 'आपातकालीन नंबर',
+      login: 'साइन इन',
+      register: 'पंजीकरण',
+      logout: 'साइन आउट',
+    },
+    landing: {
+      title: 'डॉक्टर के दौरों के बीच जुड़ा हुआ गाँव स्वास्थ्य रिकॉर्ड',
+      subtitle:
+        'डॉक्टर हर 15 दिन में एक बार आते हैं। सेहतसेतु पूरे महीने मरीज के रिकॉर्ड, दवा रिमाइंडर, जरूरी अलर्ट, रेफरल और गाँव की फार्मेसी स्टॉक को जोड़े रखता है।',
+      getStarted: 'खाता बनाएँ',
+      signIn: 'पोर्टल में साइन इन करें',
+      emergencyCta: 'आपातकालीन नंबर देखें (ऑफलाइन भी उपलब्ध)',
+      rolesTitle: 'सेहतसेतु का उपयोग कौन करता है',
+      roles: [
+        {
+          title: 'मरीज़',
+          desc: 'अपना हेल्थ QR, पर्चे, दवा रिमाइंडर, जांच और रेफरल एक जगह रखें।',
+        },
+        {
+          title: 'स्वास्थ्य कार्यकर्ता',
+          desc: 'गाँव के मरीज़ों का पंजीकरण करें, अपलोड रिकॉर्ड जांचें और अलर्ट संभालें।',
+        },
+        {
+          title: 'डॉक्टर',
+          desc: '15 दिन का इतिहास देखें, परामर्श लिखें, सुरक्षित दवा दें और रेफरल ट्रैक करें।',
+        },
+        {
+          title: 'फार्मासिस्ट और एडमिन',
+          desc: 'दवा बैच एक्सपायरी, वितरण, मांग पूर्वानुमान और स्टाफ सत्यापन संभालें।',
+        },
+      ],
+    },
+    auth: {
+      loginTitle: 'सेहतसेतु में साइन इन करें',
+      registerTitle: 'नया सेहतसेतु खाता बनाएँ',
+      email: 'ईमेल पता',
+      password: 'पासवर्ड',
+      fullName: 'पूरा नाम',
+      phone: 'मोबाइल नंबर',
+      role: 'खाते की भूमिका',
+      village: 'गाँव',
+      language: 'पसंदीदा भाषा',
+      registrationNo: 'पंजीकरण / लाइसेंस संख्या',
+      dob: 'जन्म तिथि (वैकल्पिक)',
+      sex: 'लिंग (वैकल्पिक)',
+      emergencyContact: 'आपातकालीन संपर्क (वैकल्पिक)',
+      submitLogin: 'साइन इन करें',
+      submitRegister: 'खाता बनाएँ',
+      pendingNotice:
+        'आपका स्टाफ खाता बन गया है। पोर्टल उपयोग करने से पहले एडमिन की स्वीकृति आवश्यक है।',
+    },
+    emergency: {
+      title: 'आपातकालीन हेल्पलाइन नंबर',
+      subtitle: 'हमेशा उपलब्ध — नेटवर्क न होने पर भी दिखाई देंगे।',
+      numbers: [
+        { number: '108', label: 'आपातकालीन एम्बुलेंस (निःशुल्क 24x7)' },
+        { number: '112', label: 'राष्ट्रीय आपातकालीन सेवा' },
+        { number: '104', label: 'राज्य स्वास्थ्य सलाह हेल्पलाइन' },
+        { number: '102', label: 'मातृ एवं शिशु स्वास्थ्य एम्बुलेंस' },
+      ],
+      warningSignsTitle: 'इन लक्षणों पर तुरंत 108 / 112 पर कॉल करें:',
+      warningSigns: [
+        'सीने में दर्द या जकड़न',
+        'सांस लेने में गंभीर कठिनाई',
+        'शरीर के एक तरफ अचानक कमजोरी',
+        'भ्रम या बेहोशी',
+        'रक्तचाप >= 180/120 या ब्लड शुगर < 70 या > 300 mg/dL',
+      ],
+    },
+  },
+} as const;
+
+export function getCopy(lang: Language) {
+  return copy[lang];
+}

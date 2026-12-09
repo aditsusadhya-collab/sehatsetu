@@ -1,0 +1,407 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import {
+  DEFAULT_URGENT_THRESHOLDS,
+  detectUrgentSymptoms,
+  evaluateVitalAlert,
+  type EffectiveThreshold,
+} from '@/lib/clinical/alerts';
+
+const VILLAGE_ID = '11111111-1111-4111-8111-111111111111';
+const PATIENT_ID = '22222222-2222-4222-8222-222222222222';
+
+const db = {
+  actor: {
+    authId: 'auth-pat-1',
+    userId: 'user-pat-1',
+    role: 'patient' as 'patient' | 'doctor' | 'health_worker',
+    status: 'active' as const,
+    fullName: 'Meera Kumari',
+    language: 'hi' as 'en' | 'hi',
+    villageIds: [] as string[],
+    staffVerifiedAt: null as string | null,
+    aal: 'aal2' as const,
+  },
+  patients: [
+    {
+      id: PATIENT_ID,
+      user_id: 'user-pat-1',
+      village_id: VILLAGE_ID,
+      full_name: 'Meera Kumari',
+    },
+  ],
+  consents: new Set<string>(['ai_checkin_summary']),
+  thresholds: [] as Array<Record<string, unknown>>,
+  vitals: [] as Array<Record<string, unknown>>,
+  alerts: [] as Array<Record<string, unknown>>,
+  checkins: [] as Array<Record<string, unknown>>,
+  outbox: [] as Array<Record<string, unknown>>,
+  auditLog: [] as Array<Record<string, unknown>>,
+};
+
+vi.mock('@/lib/auth', () => ({
+  authenticateRequest: vi.fn(async () => ({ ok: true, actor: db.actor })),
+  hasAllowedRole: vi.fn((actor: { role: string }, roles: string[]) => roles.includes(actor.role)),
+  checkIdempotency: vi.fn(async () => null),
+  storeIdempotency: vi.fn(async () => undefined),
+}));
+
+vi.mock('@/lib/audit', () => ({
+  writeAuditLog: vi.fn(async (entry: Record<string, unknown>) => {
+    db.auditLog.push(entry);
+  }),
+}));
+
+vi.mock('@/lib/supabase/admin', () => ({
+  createAdminSupabaseClient: vi.fn(() => ({
+    schema: (schemaName: string) => ({
+      rpc: async (fnName: string, args: Record<string, unknown>) => {
+        if (fnName === 'record_vital_and_evaluate') {
+          const vitalId = '77771111-1111-4111-8111-111111111111';
+          db.vitals.push({
+            id: vitalId,
+            patient_id: args.p_patient_id,
+            type: args.p_type,
+            systolic: args.p_systolic,
+            diastolic: args.p_diastolic,
+            value: args.p_value,
+            unit: args.p_unit,
+            measured_at: args.p_measured_at,
+          });
+          let alertId: string | null = null;
+          if (args.p_alert_severity) {
+            alertId = '88881111-1111-4111-8111-111111111111';
+            db.alerts.push({
+              id: alertId,
+              patient_id: args.p_patient_id,
+              severity: args.p_alert_severity,
+              reason: args.p_alert_reason,
+              source_id: vitalId,
+              status: 'open',
+              acknowledged_by: null,
+              acknowledged_at: null,
+              resolution_note: null,
+              resolved_at: null,
+              escalated_at: null,
+              deleted_at: null,
+              created_at: new Date().toISOString(),
+            });
+            db.outbox.push({
+              id: 'out-notify',
+              event_type: 'alert.notify',
+              payload: { alert_id: alertId },
+              attempts: 0,
+              status: 'pending',
+              run_after: new Date(Date.now() - 1000).toISOString(),
+            });
+            if (args.p_alert_severity === 'urgent') {
+              db.outbox.push({
+                id: 'out-escalate',
+                event_type: 'alert.escalate',
+                payload: { alert_id: alertId },
+                attempts: 0,
+                status: 'pending',
+                run_after: new Date(Date.now() - 1000).toISOString(),
+              });
+            }
+          }
+          return {
+            data: [
+              {
+                vital_id: vitalId,
+                alert_id: alertId,
+                alert_severity: args.p_alert_severity,
+                alert_reason: args.p_alert_reason,
+              },
+            ],
+            error: null,
+          };
+        }
+        if (fnName === 'submit_checkin_and_evaluate') {
+          const checkinId = '99991111-1111-4111-8111-111111111111';
+          db.checkins.push({
+            id: checkinId,
+            patient_id: args.p_patient_id,
+            answers_json: args.p_answers_json,
+            side_effects: args.p_side_effects,
+            summary: null,
+            status: 'submitted',
+          });
+          let alertId: string | null = null;
+          if (args.p_urgent_reason) {
+            alertId = '88882222-2222-4222-8222-222222222222';
+            db.alerts.push({
+              id: alertId,
+              patient_id: args.p_patient_id,
+              severity: 'urgent',
+              reason: args.p_urgent_reason,
+              status: 'open',
+              deleted_at: null,
+              created_at: new Date().toISOString(),
+            });
+          }
+          if (args.p_enqueue_summary) {
+            db.outbox.push({
+              id: 'out-summary',
+              event_type: 'checkin.summarize',
+              payload: { checkin_id: checkinId, patient_id: args.p_patient_id },
+              attempts: 0,
+              status: 'pending',
+              run_after: new Date(Date.now() - 1000).toISOString(),
+            });
+          }
+          return { data: [{ checkin_id: checkinId, alert_id: alertId, status: 'submitted' }], error: null };
+        }
+        if (fnName === 'escalate_alert_if_open') {
+          const alert = db.alerts.find((a) => a.id === args.p_alert_id && a.status === 'open');
+          if (alert) {
+            alert.status = 'escalated';
+            alert.escalated_at = new Date().toISOString();
+            return { data: true, error: null };
+          }
+          return { data: false, error: null };
+        }
+        if (fnName === 'update_alert_status') {
+          const alert = db.alerts.find((a) => a.id === args.p_alert_id);
+          if (!alert) return { data: null, error: { code: 'P0002' } };
+          alert.status = args.p_status;
+          alert.acknowledged_by = args.p_actor_id;
+          alert.acknowledged_at = new Date().toISOString();
+          if (args.p_status === 'resolved') {
+            alert.resolution_note = args.p_resolution_note;
+            alert.resolved_at = new Date().toISOString();
+          }
+          return {
+            data: [
+              {
+                alert_id: alert.id,
+                patient_id: alert.patient_id,
+                status: alert.status,
+                acknowledged_by: alert.acknowledged_by,
+                acknowledged_at: alert.acknowledged_at,
+                resolution_note: alert.resolution_note,
+                resolved_at: alert.resolved_at,
+              },
+            ],
+            error: null,
+          };
+        }
+        if (fnName === 'mark_orphan_pending_documents') {
+          return { data: [], error: null };
+        }
+        return { data: null, error: null };
+      },
+      from: (table: string) => {
+        const filters: Array<(row: Record<string, unknown>) => boolean> = [];
+        const applyFilters = (rows: Array<Record<string, unknown>>) =>
+          rows.filter((r) => filters.every((fn) => fn(r)));
+
+        const builder = {
+          select: () => builder,
+          eq: (col: string, val: unknown) => {
+            filters.push((r) => r[col] === val);
+            return builder;
+          },
+          in: (col: string, vals: unknown[]) => {
+            filters.push((r) => vals.includes(r[col]));
+            return builder;
+          },
+          is: (col: string, val: unknown) => {
+            filters.push((r) => (r[col] ?? null) === val);
+            return builder;
+          },
+          lte: () => builder,
+          order: () => builder,
+          limit: () => builder,
+          range: () => builder,
+          then: (resolve: (res: { data: unknown; count: number; error: null }) => void) => {
+            const rows = applyFilters(getTable(schemaName, table));
+            resolve({ data: rows, count: rows.length, error: null });
+          },
+          maybeSingle: async () => {
+            const rows = applyFilters(getTable(schemaName, table));
+            return { data: rows[0] ?? null, error: null };
+          },
+          update: (patch: Record<string, unknown>) => {
+            const inner: Array<(r: Record<string, unknown>) => boolean> = [];
+            const upd = {
+              eq: (col: string, val: unknown) => {
+                inner.push((r) => r[col] === val);
+                return upd;
+              },
+              then: (resolve: (res: { error: null }) => void) => {
+                for (const r of getTable(schemaName, table)) {
+                  if (inner.every((fn) => fn(r))) Object.assign(r, patch);
+                }
+                resolve({ error: null });
+              },
+            };
+            return upd;
+          },
+        };
+        return builder;
+      },
+    }),
+  })),
+}));
+
+function getTable(schema: string, table: string): Array<Record<string, unknown>> {
+  if (schema === 'core' && table === 'patients') return db.patients;
+  if (schema === 'core' && table === 'consents') {
+    return [...db.consents].map((purpose) => ({
+      id: `c-${purpose}`,
+      patient_id: PATIENT_ID,
+      purpose,
+      revoked_at: null,
+    }));
+  }
+  if (schema === 'clinical' && table === 'thresholds') return db.thresholds;
+  if (schema === 'clinical' && table === 'vitals') return db.vitals;
+  if (schema === 'clinical' && table === 'alerts') return db.alerts;
+  if (schema === 'clinical' && table === 'checkins') return db.checkins;
+  if (schema === 'ops' && table === 'outbox') return db.outbox;
+  return [];
+}
+
+import { POST as postVital } from '@/app/api/v1/vitals/route';
+import { POST as submitCheckin } from '@/app/api/v1/checkins/[id]/route';
+import { GET as getAlerts } from '@/app/api/v1/alerts/route';
+import { PATCH as patchAlert } from '@/app/api/v1/alerts/[id]/route';
+import { processOutboxBatch } from '@/lib/outbox';
+
+describe('Deterministic vital & symptom alert rules', () => {
+  it('flags BP >= 180/120 and glucose < 70 or > 300 as urgent and respects custom thresholds', () => {
+    const defaults = new Map<string, EffectiveThreshold>(Object.entries(DEFAULT_URGENT_THRESHOLDS));
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 180, diastolic: 90 }, defaults).severity).toBe('urgent');
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 140, diastolic: 120 }, defaults).severity).toBe('urgent');
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 120, diastolic: 80 }, defaults).severity).toBeNull();
+    expect(evaluateVitalAlert({ type: 'blood_glucose', value: 65 }, defaults).severity).toBe('urgent');
+    expect(evaluateVitalAlert({ type: 'blood_glucose', value: 320 }, defaults).severity).toBe('urgent');
+
+    const custom = new Map<string, EffectiveThreshold>(defaults);
+    custom.set('bp_systolic', {
+      type: 'bp_systolic',
+      urgentLow: null,
+      urgentHigh: 165,
+      watchLow: null,
+      watchHigh: null,
+    });
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 168, diastolic: 85 }, custom).severity).toBe('urgent');
+  });
+
+  it('detects urgent check-in symptoms deterministically', () => {
+    expect(detectUrgentSymptoms(['chest pain'], '')).toEqual(['chest pain']);
+    expect(detectUrgentSymptoms([], 'Feeling severe breathlessness today')).toEqual(['breathlessness']);
+    expect(detectUrgentSymptoms([], 'Mild headache')).toEqual([]);
+  });
+});
+
+describe('Phase 4 Gate: high BP entry reaches doctor screen and escalates if unacknowledged', () => {
+  beforeEach(() => {
+    db.thresholds.length = 0;
+    db.vitals.length = 0;
+    db.alerts.length = 0;
+    db.checkins.length = 0;
+    db.outbox.length = 0;
+    db.auditLog.length = 0;
+    db.actor = {
+      authId: 'auth-pat-1',
+      userId: 'user-pat-1',
+      role: 'patient',
+      status: 'active',
+      fullName: 'Meera Kumari',
+      language: 'hi',
+      villageIds: [],
+      staffVerifiedAt: null,
+      aal: 'aal2',
+    };
+  });
+
+  it('creates urgent alert on high BP, delivers to doctor queue, escalates, and resolves', async () => {
+    // 1. Patient submits high BP 188/122
+    const vitalRes = await postVital(
+      new Request('http://localhost:3000/api/v1/vitals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          patientId: PATIENT_ID,
+          type: 'bp',
+          systolic: 188,
+          diastolic: 122,
+          unit: 'mmHg',
+        }),
+      })
+    );
+    expect(vitalRes.status).toBe(201);
+    const vitalJson = await vitalRes.json();
+    expect(vitalJson.severity).toBe('urgent');
+    expect(vitalJson.callEmergency).toBe(true);
+    expect(vitalJson.emergencyMessage).toBe('Call 108 / 112 now');
+    expect(db.outbox.some((j) => j.event_type === 'alert.escalate')).toBe(true);
+
+    // 2. Doctor opens alerts screen -> sees the high BP alert immediately
+    db.actor = {
+      authId: 'auth-doc-1',
+      userId: 'user-doc-1',
+      role: 'doctor',
+      status: 'active',
+      fullName: 'Dr. Arvind Mishra',
+      language: 'en',
+      villageIds: [VILLAGE_ID],
+      staffVerifiedAt: '2026-12-01T00:00:00Z',
+      aal: 'aal2',
+    };
+
+    const docAlertsRes = await getAlerts(
+      new Request('http://localhost:3000/api/v1/alerts?status=open,escalated')
+    );
+    expect(docAlertsRes.status).toBe(200);
+    const docAlerts = await docAlertsRes.json();
+    expect(docAlerts.items).toHaveLength(1);
+    expect(docAlerts.items[0]?.severity).toBe('urgent');
+    expect(docAlerts.items[0]?.reason).toContain('188/122');
+
+    // 3. If unacknowledged when 15-min escalation job fires, alert status becomes 'escalated'
+    await processOutboxBatch(10);
+    expect(db.alerts[0]?.status).toBe('escalated');
+
+    // 4. Doctor resolves the escalated alert with a resolution note
+    const alertId = docAlerts.items[0]!.id as string;
+    const resolveRes = await patchAlert(
+      new Request(`http://localhost:3000/api/v1/alerts/${alertId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          status: 'resolved',
+          resolutionNote: 'Contacted patient and adjusted Amlodipine',
+        }),
+      }),
+      { params: Promise.resolve({ id: alertId }) }
+    );
+    expect(resolveRes.status).toBe(200);
+    const resolveJson = await resolveRes.json();
+    expect(resolveJson.status).toBe('resolved');
+  });
+
+  it('triggers urgent alert and emergency prompt on urgent check-in symptom', async () => {
+    const res = await submitCheckin(
+      new Request('http://localhost:3000/api/v1/checkins/new', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          medicinesTaken: 'all',
+          sideEffects: [],
+          symptoms: ['chest pain'],
+          newProblems: 'Started 30 mins ago',
+          alertFollowup: '',
+        }),
+      }),
+      { params: Promise.resolve({ id: 'new' }) }
+    );
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.callEmergency).toBe(true);
+    expect(json.urgentSymptoms).toContain('chest pain');
+    expect(db.alerts).toHaveLength(1);
+    expect(db.outbox.some((j) => j.event_type === 'checkin.summarize')).toBe(true);
+  });
+});
