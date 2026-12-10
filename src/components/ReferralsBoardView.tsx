@@ -3,7 +3,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Icon } from '@/components/Icon';
+import { AnimatedList } from '@/components/motion/AnimatedList';
+import { Stepper } from '@/components/motion/Stepper';
 import { StatusBadge } from '@/components/StatusBadge';
+import { useLivePolling } from '@/lib/hooks/useLivePolling';
 import type { ReferralStatus } from '@/lib/clinical/referrals';
 
 interface ReferralItem {
@@ -96,8 +99,10 @@ export function ReferralsBoardView({
   function refreshReferrals() {
     setLoading(true);
     setError(null);
-    void fetchReferrals();
+    void fetchReferrals().then(markUpdated);
   }
+
+  const { lastUpdatedLabel, markUpdated } = useLivePolling(fetchReferrals, 20000);
 
   async function submitTransition(item: ReferralItem) {
     const next = targetStatus[item.id];
@@ -141,7 +146,14 @@ export function ReferralsBoardView({
             <Icon name="referrals" size={20} />
             <span>{title}</span>
           </h1>
-          <p className="text-sm text-muted">{subtitle}</p>
+          <p className="text-sm text-muted">
+            {subtitle}
+            {lastUpdatedLabel && (
+              <span className="ml-2 font-mono text-xs text-primary-dark tabular-nums">
+                · Last updated: {lastUpdatedLabel}
+              </span>
+            )}
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
@@ -183,19 +195,20 @@ export function ReferralsBoardView({
             : 'No specialist referrals recorded yet.'}
         </div>
       ) : (
-        items.map((item) => {
+        <AnimatedList className="space-y-4">
+          {items.map((item) => {
           const nextOpts = NEXT_STATUS_OPTIONS[item.status];
           const chosenNext = targetStatus[item.id] ?? nextOpts[0];
 
           return (
-            <div key={item.id} className="rounded-lg border border-border bg-surface p-5 space-y-3">
+            <div key={item.id} className="rounded-md border border-border bg-surface p-5 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h2 className="text-lg font-medium text-ink">
+                  <h2 className="font-serif text-lg font-medium text-ink">
                     {item.patientName} — {item.speciality}
                   </h2>
                   <p className="text-sm text-muted">
-                    Facility: {item.facility} · Due by: {item.dueBy}
+                    Facility: {item.facility} · Due by: <span className="font-mono tabular-nums">{item.dueBy}</span>
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -224,6 +237,21 @@ export function ReferralsBoardView({
                   />
                 </div>
               </div>
+
+              <Stepper
+                steps={[
+                  { key: 'created', label: 'Created' },
+                  { key: 'booked', label: 'Booked' },
+                  { key: 'visited', label: 'Visited' },
+                  { key: 'report_received', label: 'Report Received' },
+                  { key: 'closed', label: 'Closed' },
+                ]}
+                currentKey={item.status}
+                terminalStatus={
+                  item.status === 'missed' || item.status === 'cancelled' ? item.status : null
+                }
+                ariaLabel={`Referral timeline for ${item.patientName}`}
+              />
 
               {item.outcomeNote && (
                 <p className="rounded border border-border bg-canvas p-2 text-sm text-ink">
@@ -303,7 +331,8 @@ export function ReferralsBoardView({
               </div>
             </div>
           );
-        })
+        })}
+        </AnimatedList>
       )}
     </div>
   );

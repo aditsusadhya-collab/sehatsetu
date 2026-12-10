@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { UserRole, UserStatus } from '@/types/database';
 import { Icon, type IconName } from '@/components/Icon';
+import { FadeContent } from '@/components/motion/FadeContent';
+import { useMotionSettings } from '@/components/motion/MotionProvider';
 import { MfaGate } from '@/components/MfaGate';
 import { PortalFooter } from '@/components/PortalFooter';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -67,6 +69,7 @@ interface PortalShellProps {
 export function PortalShell({ expectedRole, title, children }: PortalShellProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const { lowData, toggleLowData } = useMotionSettings();
   const [actor, setActor] = useState<CurrentActor | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -162,6 +165,14 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleLowData}
+                aria-pressed={lowData}
+                className="inline-flex min-h-11 items-center rounded border border-white/30 bg-white/10 px-2.5 text-xs text-white hover:bg-white/20"
+              >
+                {lowData ? 'Low Data: On' : 'Low Data: Off'}
+              </button>
               {actor && (
                 <button
                   type="button"
@@ -315,8 +326,11 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
           actor &&
           actor.role === expectedRole &&
           actor.status === 'active' &&
-          !actor.mfaRequired &&
-          children(actor)}
+          !actor.mfaRequired && (
+            <FadeContent key={pathname} duration={0.2}>
+              {children(actor)}
+            </FadeContent>
+          )}
       </main>
 
       <PortalFooter lang={lang} />

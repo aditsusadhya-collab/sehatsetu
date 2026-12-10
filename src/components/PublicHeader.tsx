@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import type { Language } from '@/types/database';
 import { getCopy } from '@/lib/i18n';
 import { Icon } from '@/components/Icon';
+import { useMotionSettings } from '@/components/motion/MotionProvider';
 
 interface PublicHeaderProps {
   lang: Language;
@@ -15,6 +16,7 @@ interface PublicHeaderProps {
 export function PublicHeader({ lang, onToggleLang }: PublicHeaderProps) {
   const t = getCopy(lang);
   const pathname = usePathname();
+  const { lowData, toggleLowData } = useMotionSettings();
 
   return (
     <header className="border-b border-border bg-surface">
@@ -63,6 +65,14 @@ export function PublicHeader({ lang, onToggleLang }: PublicHeaderProps) {
         </Link>
 
         <nav aria-label="Primary navigation" className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleLowData}
+            aria-pressed={lowData}
+            className="inline-flex min-h-11 items-center rounded border border-border-strong bg-surface px-2.5 text-xs font-medium text-muted hover:bg-canvas"
+          >
+            {lowData ? 'Low Data: On' : 'Low Data: Off'}
+          </button>
           <button
             type="button"
             onClick={() => onToggleLang(lang === 'en' ? 'hi' : 'en')}

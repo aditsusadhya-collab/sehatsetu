@@ -1,8 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { Icon } from '@/components/Icon';
+import { BarDrawChart } from '@/components/motion/BarDrawChart';
+import { MotionStatNumber } from '@/components/motion/LazyMotionWrappers';
 import { PortalShell } from '@/components/PortalShell';
 import { StatusBadge } from '@/components/StatusBadge';
+import { useLivePolling } from '@/lib/hooks/useLivePolling';
 
 interface ForecastItem {
   medicineId: string;
@@ -68,13 +72,23 @@ function ForecastsContent() {
     };
   }, [fetchForecasts]);
 
+  const { lastUpdatedLabel } = useLivePolling(fetchForecasts, 30000);
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface p-5">
         <div>
-          <h1 className="text-xl font-semibold text-ink">30-Day Medicine Demand Forecast</h1>
+          <h1 className="flex items-center gap-2 font-serif text-xl font-bold text-primary-dark">
+            <Icon name="clipboard" size={20} />
+            <span>30-Day Medicine Demand Forecast</span>
+          </h1>
           <p className="text-sm text-muted">
             Computed from active verified prescriptions + average non-Rx dispensing, minus expiring stock.
+            {lastUpdatedLabel && (
+              <span className="ml-2 font-mono text-xs text-primary-dark tabular-nums">
+                · Last updated: {lastUpdatedLabel}
+              </span>
+            )}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -149,25 +163,44 @@ function ForecastsContent() {
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded bg-canvas p-3">
+              <div className="rounded border border-border bg-canvas p-3">
                 <p className="text-xs text-muted">30d Need</p>
-                <p className="text-lg font-semibold text-ink">{item.predictedNeed}</p>
+                <p className="text-lg font-semibold text-ink">
+                  <MotionStatNumber value={item.predictedNeed} />
+                </p>
               </div>
-              <div className="rounded bg-canvas p-3">
+              <div className="rounded border border-border bg-canvas p-3">
                 <p className="text-xs text-muted">Usable Stock</p>
-                <p className="text-lg font-semibold text-ink">{item.usableStock}</p>
+                <p className="text-lg font-semibold text-ink">
+                  <MotionStatNumber value={item.usableStock} />
+                </p>
               </div>
-              <div className="rounded bg-canvas p-3">
+              <div className="rounded border border-border bg-canvas p-3">
                 <p className="text-xs text-muted">Expiring Waste</p>
-                <p className="text-lg font-semibold text-ink">{item.expiringWastedUnits}</p>
+                <p className="font-mono text-lg font-semibold tabular-nums text-ink">
+                  {item.expiringWastedUnits}
+                </p>
               </div>
-              <div className="rounded bg-canvas p-3">
+              <div className="rounded border border-border bg-canvas p-3">
                 <p className="text-xs text-muted">Reorder Qty</p>
-                <p className="text-lg font-semibold text-ink">{item.reorderQty}</p>
+                <p className="text-lg font-semibold text-ink">
+                  <MotionStatNumber value={item.reorderQty} />
+                </p>
               </div>
             </div>
 
-            <p className="text-sm text-ink">{item.explanation}</p>
+            <BarDrawChart
+              usableStock={item.usableStock}
+              predictedNeed={item.predictedNeed}
+              reorderQty={item.reorderQty}
+            />
+
+            <p className="text-sm text-ink">
+              <span className="mr-1.5 rounded bg-info-bg px-1.5 py-0.5 text-xs font-medium text-info">
+                Machine-generated, reviewed by clinician
+              </span>
+              {item.explanation}
+            </p>
 
             {item.alternatives.length > 0 && (
               <div className="rounded border border-border bg-canvas p-3">

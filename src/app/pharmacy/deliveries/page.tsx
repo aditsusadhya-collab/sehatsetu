@@ -1,8 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { Icon } from '@/components/Icon';
+import { AnimatedList } from '@/components/motion/AnimatedList';
+import { Stepper } from '@/components/motion/Stepper';
 import { PortalShell } from '@/components/PortalShell';
 import { StatusBadge } from '@/components/StatusBadge';
+import { useLivePolling } from '@/lib/hooks/useLivePolling';
 
 interface DeliveryItem {
   id: string;
@@ -46,10 +50,13 @@ function DeliveriesContent() {
     };
   }, [fetchDeliveries]);
 
+  const { lastUpdatedLabel, markUpdated } = useLivePolling(fetchDeliveries, 20000);
+
   async function loadDeliveries() {
     setLoading(true);
     setError(null);
     await fetchDeliveries();
+    markUpdated();
   }
 
   async function updateStatus(id: string, status: DeliveryItem['status']) {
@@ -81,9 +88,17 @@ function DeliveriesContent() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface p-5">
         <div>
-          <h1 className="text-xl font-semibold text-ink">Medicine Delivery Requests</h1>
+          <h1 className="flex items-center gap-2 font-serif text-xl font-bold text-primary-dark">
+            <Icon name="truck" size={20} />
+            <span>Medicine Delivery Requests</span>
+          </h1>
           <p className="text-sm text-muted">
             Pack and dispatch village medicine deliveries. Patient clinical diagnoses remain hidden.
+            {lastUpdatedLabel && (
+              <span className="ml-2 font-mono text-xs text-primary-dark tabular-nums">
+                · Last updated: {lastUpdatedLabel}
+              </span>
+            )}
           </p>
         </div>
         <button
@@ -110,59 +125,73 @@ function DeliveriesContent() {
           No delivery requests yet.
         </div>
       ) : (
-        items.map((d) => (
-          <div key={d.id} className="rounded-lg border border-border bg-surface p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-base font-medium text-ink">
-                  Order for {d.patientCode ?? 'Patient'}
-                </h2>
-                <p className="text-xs text-muted">
-                  Ref: {d.prescriptionId.slice(0, 8)} · Requested {new Date(d.createdAt).toLocaleString()}
-                </p>
+        <AnimatedList className="space-y-4">
+          {items.map((d) => (
+            <div key={d.id} className="rounded-md border border-border bg-surface p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-serif text-base font-medium text-ink">
+                    Order for {d.patientCode ?? 'Patient'}
+                  </h2>
+                  <p className="font-mono text-xs tabular-nums text-muted">
+                    Ref: {d.prescriptionId.slice(0, 8)} · Requested {new Date(d.createdAt).toLocaleString()}
+                  </p>
+                </div>
+                <StatusBadge
+                  tone={d.status === 'delivered' ? 'ok' : d.status === 'cancelled' ? 'urgent' : 'warn'}
+                  label={d.status}
+                />
               </div>
-              <StatusBadge
-                tone={d.status === 'delivered' ? 'ok' : d.status === 'cancelled' ? 'urgent' : 'warn'}
-                label={d.status}
-              />
-            </div>
 
-            {d.status !== 'delivered' && d.status !== 'cancelled' && (
-              <div className="flex flex-wrap gap-2">
-                {d.status === 'requested' && (
-                  <button
-                    type="button"
-                    disabled={busyId === d.id}
-                    onClick={() => updateStatus(d.id, 'packed')}
-                    className="min-h-11 rounded-md bg-primary px-4 text-sm font-medium text-white"
-                  >
-                    Mark Packed
-                  </button>
-                )}
-                {d.status === 'packed' && (
-                  <button
-                    type="button"
-                    disabled={busyId === d.id}
-                    onClick={() => updateStatus(d.id, 'dispatched')}
-                    className="min-h-11 rounded-md bg-primary px-4 text-sm font-medium text-white"
-                  >
-                    Mark Dispatched
-                  </button>
-                )}
-                {d.status === 'dispatched' && (
-                  <button
-                    type="button"
-                    disabled={busyId === d.id}
-                    onClick={() => updateStatus(d.id, 'delivered')}
-                    className="min-h-11 rounded-md bg-primary px-4 text-sm font-medium text-white"
-                  >
-                    Mark Delivered
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        ))
+              <Stepper
+                steps={[
+                  { key: 'requested', label: 'Requested' },
+                  { key: 'packed', label: 'Packed' },
+                  { key: 'dispatched', label: 'Dispatched' },
+                  { key: 'delivered', label: 'Delivered' },
+                ]}
+                currentKey={d.status}
+                terminalStatus={d.status === 'cancelled' ? 'cancelled' : null}
+                ariaLabel={`Delivery status for ${d.patientCode ?? 'patient'}`}
+              />
+
+              {d.status !== 'delivered' && d.status !== 'cancelled' && (
+                <div className="flex flex-wrap gap-2">
+                  {d.status === 'requested' && (
+                    <button
+                      type="button"
+                      disabled={busyId === d.id}
+                      onClick={() => updateStatus(d.id, 'packed')}
+                      className="min-h-11 rounded bg-primary px-4 text-sm font-medium text-white hover:bg-primary-dark"
+                    >
+                      Mark Packed
+                    </button>
+                  )}
+                  {d.status === 'packed' && (
+                    <button
+                      type="button"
+                      disabled={busyId === d.id}
+                      onClick={() => updateStatus(d.id, 'dispatched')}
+                      className="min-h-11 rounded bg-primary px-4 text-sm font-medium text-white hover:bg-primary-dark"
+                    >
+                      Mark Dispatched
+                    </button>
+                  )}
+                  {d.status === 'dispatched' && (
+                    <button
+                      type="button"
+                      disabled={busyId === d.id}
+                      onClick={() => updateStatus(d.id, 'delivered')}
+                      className="min-h-11 rounded bg-primary px-4 text-sm font-medium text-white hover:bg-primary-dark"
+                    >
+                      Mark Delivered
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+        </AnimatedList>
       )}
     </div>
   );

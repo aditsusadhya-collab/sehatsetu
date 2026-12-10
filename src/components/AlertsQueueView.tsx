@@ -3,7 +3,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Icon } from '@/components/Icon';
+import { AnimatedList } from '@/components/motion/AnimatedList';
 import { StatusBadge } from '@/components/StatusBadge';
+import { useLivePolling } from '@/lib/hooks/useLivePolling';
 
 export interface AlertRow {
   id: string;
@@ -61,8 +63,10 @@ export function AlertsQueueView({
   function refreshAlerts() {
     setLoading(true);
     setError(null);
-    void fetchAlerts();
+    void fetchAlerts().then(markUpdated);
   }
+
+  const { lastUpdatedLabel, markUpdated } = useLivePolling(fetchAlerts, 15000);
 
   async function updateAlert(alertId: string, status: 'acknowledged' | 'resolved') {
     setBusyId(alertId);
@@ -104,6 +108,11 @@ export function AlertsQueueView({
           </h1>
           <p className="text-sm text-muted">
             Urgent readings and symptoms appear immediately. Unacknowledged urgent alerts escalate after 15 minutes.
+            {lastUpdatedLabel && (
+              <span className="ml-2 font-mono text-xs text-primary-dark tabular-nums">
+                · Last updated: {lastUpdatedLabel}
+              </span>
+            )}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -144,7 +153,8 @@ export function AlertsQueueView({
           No alerts matching this filter.
         </div>
       ) : (
-        alerts.map((a) => (
+        <AnimatedList className="space-y-4">
+          {alerts.map((a) => (
           <div key={a.id} className="rounded-lg border border-border bg-surface p-5 space-y-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
@@ -218,7 +228,8 @@ export function AlertsQueueView({
               )}
             </div>
           </div>
-        ))
+        ))}
+        </AnimatedList>
       )}
     </div>
   );

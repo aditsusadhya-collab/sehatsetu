@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type { Language } from '@/types/database';
 import { getCopy } from '@/lib/i18n';
+import { Icon } from '@/components/Icon';
+import { Stepper } from '@/components/motion/Stepper';
 import { PortalFooter } from '@/components/PortalFooter';
 import { PublicHeader } from '@/components/PublicHeader';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -129,7 +131,29 @@ function RegisterFormContent() {
 
       <main className="mx-auto w-full max-w-lg flex-1 px-4 py-8">
         <div className="rounded-md border border-border border-t-4 border-t-primary-dark bg-surface p-6">
-          <h1 className="mb-4 font-serif text-2xl font-bold text-primary-dark">{t.auth.registerTitle}</h1>
+          <h1 className="mb-3 flex items-center gap-2 font-serif text-2xl font-bold text-primary-dark">
+            <Icon name="user" size={22} />
+            <span>{t.auth.registerTitle}</span>
+          </h1>
+          <div className="mb-4">
+            <Stepper
+              steps={[
+                { key: 'details', label: lang === 'hi' ? 'भूमिका व विवरण' : 'Role & Details' },
+                { key: 'village', label: lang === 'hi' ? 'गाँव / लाइसेंस' : 'Village / License' },
+                { key: 'done', label: lang === 'hi' ? 'खाता स्थिति' : 'Account Ready' },
+              ]}
+              currentKey={
+                createdResult
+                  ? 'done'
+                  : (role === 'patient' ? Boolean(villageId) : registrationNo.trim().length >= 3) &&
+                    fullName.trim().length >= 2 &&
+                    email.includes('@')
+                  ? 'village'
+                  : 'details'
+              }
+              ariaLabel="Registration progress"
+            />
+          </div>
 
           {createdResult ? (
             <div className="space-y-4">

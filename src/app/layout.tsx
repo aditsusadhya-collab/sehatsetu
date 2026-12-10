@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { IBM_Plex_Mono, Noto_Sans, Noto_Sans_Devanagari, Source_Serif_4 } from 'next/font/google';
+import { MotionProvider } from '@/components/motion/MotionProvider';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
 import './globals.css';
 
@@ -50,7 +51,7 @@ export default function RootLayout({
       className={`${notoSans.variable} ${devanagari.variable} ${sourceSerif.variable} ${ibmPlexMono.variable}`}
     >
       <body className="font-sans text-base text-ink bg-canvas">
-        {children}
+        <MotionProvider>{children}</MotionProvider>
         <ServiceWorkerRegister />
       </body>
     </html>
