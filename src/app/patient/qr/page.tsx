@@ -14,9 +14,7 @@ function PatientQrContent() {
   const [issuing, setIssuing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadPatient = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchPatient = useCallback(async () => {
     try {
       const res = await fetch('/api/v1/patients?limit=1', { cache: 'no-store' });
       const json = await res.json();
@@ -29,6 +27,7 @@ function PatientQrContent() {
         setError('No patient profile found');
         return;
       }
+      setError(null);
       setPatientId(p.id);
       setHasQr(Boolean(p.hasQr));
     } catch {
@@ -39,8 +38,8 @@ function PatientQrContent() {
   }, []);
 
   useEffect(() => {
-    loadPatient();
-  }, [loadPatient]);
+    void fetchPatient();
+  }, [fetchPatient]);
 
   async function issueOrRotateQr() {
     if (!patientId) return;
@@ -57,7 +56,7 @@ function PatientQrContent() {
       const dataUrl = await QRCode.toDataURL(rawToken, {
         width: 240,
         margin: 2,
-        color: { dark: '#1F2937', light: '#FFFFFF' },
+        color: { dark: '#26231B', light: '#FFFFFF' },
       });
       setToken(rawToken);
       setQrDataUrl(dataUrl);
@@ -106,7 +105,7 @@ function PatientQrContent() {
         type="button"
         disabled={loading || issuing || !patientId}
         onClick={issueOrRotateQr}
-        className="min-h-11 w-full rounded-md bg-primary px-4 py-2 text-base font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+        className="min-h-11 w-full rounded bg-primary px-4 py-2 text-base font-medium text-white hover:bg-primary-dark disabled:opacity-60"
       >
         {issuing ? 'Generating...' : hasQr ? 'Rotate & Show New QR' : 'Generate My QR'}
       </button>

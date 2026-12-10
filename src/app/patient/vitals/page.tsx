@@ -27,9 +27,7 @@ function PatientVitalsContent() {
   const [urgentBanner, setUrgentBanner] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchData = useCallback(async () => {
     try {
       const pRes = await fetch('/api/v1/patients?limit=1', { cache: 'no-store' });
       const pJson = await pRes.json();
@@ -38,6 +36,7 @@ function PatientVitalsContent() {
         setError('Patient profile not found');
         return;
       }
+      setError(null);
       setPatientId(pid);
       const vRes = await fetch(`/api/v1/vitals?patientId=${pid}&limit=20`, { cache: 'no-store' });
       const vJson = await vRes.json();
@@ -52,8 +51,14 @@ function PatientVitalsContent() {
   }, []);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    void fetchData();
+  }, [fetchData]);
+
+  function loadData() {
+    setLoading(true);
+    setError(null);
+    void fetchData();
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

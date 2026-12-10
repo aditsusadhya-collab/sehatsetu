@@ -38,9 +38,7 @@ function PatientAppointmentsContent() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchAll = useCallback(async () => {
     try {
       const [slotsRes, apptRes, refRes] = await Promise.all([
         fetch('/api/v1/slots', { cache: 'no-store' }),
@@ -56,6 +54,7 @@ function PatientAppointmentsContent() {
         setError('Unable to load appointments and referrals');
         return;
       }
+      setError(null);
       setSlots((slotsJson.items ?? []) as SlotOption[]);
       setAppointments((apptJson.items ?? []) as AppointmentItem[]);
       setReferrals((refJson.items ?? []) as ReferralItem[]);
@@ -67,8 +66,14 @@ function PatientAppointmentsContent() {
   }, []);
 
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    void fetchAll();
+  }, [fetchAll]);
+
+  function loadAll() {
+    setLoading(true);
+    setError(null);
+    void fetchAll();
+  }
 
   async function bookSlot(option: SlotOption) {
     setBusyKey(option.slot);

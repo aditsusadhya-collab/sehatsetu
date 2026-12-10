@@ -18,12 +18,12 @@ const CONSENT_DESCRIPTIONS: Record<ConsentPurpose, { title: string; desc: string
     desc: 'Allows uploading prescriptions and lab reports into your private record.',
   },
   ai_ocr: {
-    title: 'AI Text Extraction (OCR)',
-    desc: 'Allows reading uploaded files with AI to draft unverified text for doctor review.',
+    title: 'Machine Text Extraction (OCR, reviewed by clinician)',
+    desc: 'Allows machine extraction of uploaded files to draft unverified text for clinician review.',
   },
   ai_checkin_summary: {
     title: 'Weekly Check-in Summaries',
-    desc: 'Allows summarizing your 7-day check-in answers for your visiting doctor.',
+    desc: 'Allows machine-generated summarizing (reviewed by clinician) of your 7-day check-in answers.',
   },
   care_sharing: {
     title: 'Care Team Sharing',
@@ -38,9 +38,7 @@ function PatientPrivacyContent() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
-  const loadConsents = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchConsents = useCallback(async () => {
     try {
       const res = await fetch('/api/v1/consents', { cache: 'no-store' });
       const json = await res.json();
@@ -48,6 +46,7 @@ function PatientPrivacyContent() {
         setError(json?.message ?? 'Unable to load consents');
         return;
       }
+      setError(null);
       setItems((json.items ?? []) as ConsentItem[]);
     } catch {
       setError('Network error loading privacy settings');
@@ -57,8 +56,14 @@ function PatientPrivacyContent() {
   }, []);
 
   useEffect(() => {
-    loadConsents();
-  }, [loadConsents]);
+    void fetchConsents();
+  }, [fetchConsents]);
+
+  function loadConsents() {
+    setLoading(true);
+    setError(null);
+    void fetchConsents();
+  }
 
   async function toggleConsent(purpose: ConsentPurpose, currentlyGranted: boolean) {
     setBusyPurpose(purpose);

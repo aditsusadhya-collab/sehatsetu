@@ -21,9 +21,7 @@ function PatientRecordsUploadContent() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const loadState = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchState = useCallback(async () => {
     try {
       const [pRes, cRes] = await Promise.all([
         fetch('/api/v1/patients?limit=1', { cache: 'no-store' }),
@@ -34,6 +32,7 @@ function PatientRecordsUploadContent() {
         setError(pJson?.message ?? cJson?.message ?? 'Unable to load upload state');
         return;
       }
+      setError(null);
       setPatientId(pJson.items?.[0]?.id ?? null);
       setConsents((cJson.items ?? []) as ConsentState[]);
     } catch {
@@ -44,8 +43,14 @@ function PatientRecordsUploadContent() {
   }, []);
 
   useEffect(() => {
-    loadState();
-  }, [loadState]);
+    void fetchState();
+  }, [fetchState]);
+
+  function loadState() {
+    setLoading(true);
+    setError(null);
+    void fetchState();
+  }
 
   const hasUploadConsent = consents.some((c) => c.purpose === 'record_upload' && c.granted);
   const hasOcrConsent = consents.some((c) => c.purpose === 'ai_ocr' && c.granted);
@@ -134,8 +139,8 @@ function PatientRecordsUploadContent() {
       setFile(null);
       setSuccess(
         confirmJson.ocrEnqueued
-          ? 'File uploaded and queued for AI reading. It will stay marked "Unverified" until a health worker or doctor confirms it.'
-          : 'File uploaded and saved to your timeline (AI reading skipped because ai_ocr consent is off).'
+          ? 'File uploaded and queued for machine extraction (reviewed by clinician). It will stay marked "Unverified" until confirmed.'
+          : 'File uploaded and saved to your timeline (machine extraction skipped because OCR consent is off).'
       );
     } catch {
       setError('Network error during upload');
@@ -197,8 +202,8 @@ function PatientRecordsUploadContent() {
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
             <div>
-              <p className="font-medium text-ink">AI Reading Consent (ai_ocr)</p>
-              <p className="text-xs text-muted">Optional: extracts text for clinician review.</p>
+              <p className="font-medium text-ink">Machine Reading Consent (ai_ocr)</p>
+              <p className="text-xs text-muted">Optional: machine-generated text, reviewed by clinician.</p>
             </div>
             {hasOcrConsent ? (
               <StatusBadge tone="ok" label="Granted" />
@@ -207,9 +212,9 @@ function PatientRecordsUploadContent() {
                 type="button"
                 disabled={granting}
                 onClick={() => grantRequiredConsent('ai_ocr')}
-                className="min-h-11 rounded-md border border-border bg-canvas px-4 text-sm font-medium text-ink"
+                className="min-h-11 rounded border border-border-strong bg-canvas px-4 text-sm font-medium text-ink hover:bg-primary-soft"
               >
-                Grant AI OCR Consent
+                Grant OCR Consent
               </button>
             )}
           </div>
@@ -235,7 +240,7 @@ function PatientRecordsUploadContent() {
           <button
             type="submit"
             disabled={uploading || !file || !patientId}
-            className="min-h-11 w-full rounded-md bg-primary px-4 py-2 text-base font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+            className="min-h-11 w-full rounded bg-primary px-4 py-2 text-base font-medium text-white hover:bg-primary-dark disabled:opacity-60"
           >
             {uploading ? 'Uploading & verifying...' : 'Upload Record'}
           </button>

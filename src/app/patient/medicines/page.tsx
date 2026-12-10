@@ -37,9 +37,7 @@ function PatientMedicinesContent() {
   const [success, setSuccess] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const loadReminders = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchReminders = useCallback(async () => {
     try {
       const [remRes, patRes, delRes] = await Promise.all([
         fetch('/api/v1/reminders?limit=30', { cache: 'no-store' }),
@@ -55,6 +53,7 @@ function PatientMedicinesContent() {
         setError(remJson?.message ?? 'Unable to load medicine reminders');
         return;
       }
+      setError(null);
       setItems((remJson.items ?? []) as ReminderItem[]);
       setDeliveries((delJson.items ?? []) as DeliveryRequestRow[]);
       const pid = patJson.items?.[0]?.id as string | undefined;
@@ -73,8 +72,14 @@ function PatientMedicinesContent() {
   }, []);
 
   useEffect(() => {
-    loadReminders();
-  }, [loadReminders]);
+    void fetchReminders();
+  }, [fetchReminders]);
+
+  function loadReminders() {
+    setLoading(true);
+    setError(null);
+    void fetchReminders();
+  }
 
   async function markDose(doseLogId: string, status: 'taken' | 'skipped' | 'missed') {
     setBusyId(doseLogId);

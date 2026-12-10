@@ -27,8 +27,7 @@ function PatientCheckinContent() {
   const [urgentBanner, setUrgentBanner] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const loadHistory = useCallback(async () => {
-    setLoading(true);
+  const fetchHistory = useCallback(async () => {
     try {
       const res = await fetch('/api/v1/checkins?limit=10', { cache: 'no-store' });
       const json = await res.json();
@@ -43,8 +42,13 @@ function PatientCheckinContent() {
   }, []);
 
   useEffect(() => {
-    loadHistory();
-  }, [loadHistory]);
+    void fetchHistory();
+  }, [fetchHistory]);
+
+  function loadHistory() {
+    setLoading(true);
+    void fetchHistory();
+  }
 
   function toggleSymptom(symptom: string) {
     setSelectedSymptoms((prev) =>

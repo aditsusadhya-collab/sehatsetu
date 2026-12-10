@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { Icon } from '@/components/Icon';
 import { PortalShell, type CurrentActor } from '@/components/PortalShell';
 import { StatusBadge } from '@/components/StatusBadge';
 
@@ -31,9 +32,7 @@ function PatientHomeContent({ actor }: { actor: CurrentActor }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadProfile = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchProfile = useCallback(async () => {
     try {
       const res = await fetch('/api/v1/patients?limit=1', { cache: 'no-store' });
       const data = await res.json();
@@ -42,6 +41,7 @@ function PatientHomeContent({ actor }: { actor: CurrentActor }) {
         return;
       }
       const pat = (data.items?.[0] as PatientProfile | undefined) ?? null;
+      setError(null);
       setPatient(pat);
       if (pat) {
         const sumRes = await fetch(`/api/v1/patients/${pat.id}/summary`, { cache: 'no-store' });
@@ -57,14 +57,17 @@ function PatientHomeContent({ actor }: { actor: CurrentActor }) {
   }, []);
 
   useEffect(() => {
-    loadProfile();
-  }, [loadProfile]);
+    void fetchProfile();
+  }, [fetchProfile]);
 
   return (
     <div className="space-y-6">
-      <div className="rounded-lg border border-border bg-surface p-6">
+      <div className="rounded-md border border-border bg-surface p-6">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-xl font-semibold text-ink">Welcome, {actor.fullName}</h1>
+          <h1 className="flex items-center gap-2 font-serif text-xl font-bold text-primary-dark">
+            <Icon name="user" size={20} />
+            <span>Welcome, {actor.fullName}</span>
+          </h1>
           <StatusBadge tone="ok" label="Active Patient" />
         </div>
         {loading && <p className="text-sm text-muted">Loading your patient record...</p>}
@@ -181,9 +184,9 @@ function PatientHomeContent({ actor }: { actor: CurrentActor }) {
           href="/patient/privacy"
           className="rounded-lg border border-border bg-surface p-5 hover:border-primary"
         >
-          <h2 className="text-lg font-medium text-ink">Privacy & Consent</h2>
+          <h2 className="font-serif text-lg font-medium text-ink">Privacy & Consent</h2>
           <p className="mt-1 text-sm text-muted">
-            Manage or revoke consent for uploads and AI record reading.
+            Manage or revoke consent for record uploads, machine reading (reviewed by clinician), and sharing.
           </p>
         </Link>
       </div>
