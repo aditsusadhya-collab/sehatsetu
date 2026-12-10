@@ -29,9 +29,9 @@ const config: Config = {
         'info-bg': '#F3EFE4',
       },
       fontFamily: {
-        sans: ['var(--font-body)', 'var(--font-devanagari)', 'sans-serif'],
-        serif: ['var(--font-serif)', 'var(--font-devanagari)', 'serif'],
-        mono: ['var(--font-mono)', 'monospace'],
+        sans: ['var(--font-body)', 'sans-serif'],
+        serif: ['var(--font-serif)', 'var(--font-serif-hi)', 'var(--font-body)', 'serif'],
+        mono: ['var(--font-mono)', 'ui-monospace', 'monospace'],
       },
     },
   },

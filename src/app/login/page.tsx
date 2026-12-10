@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import type { Language, UserRole } from '@/types/database';
 import { BRAND } from '@/lib/brand';
 import { getCopy } from '@/lib/i18n';
-import { Icon } from '@/components/Icon';
+import { BrandLogo } from '@/components/BrandLogo';
 import { PortalFooter } from '@/components/PortalFooter';
 import { PublicHeader } from '@/components/PublicHeader';
 
@@ -60,8 +60,8 @@ function LoginFormContent() {
 
       <main className="mx-auto w-full max-w-md flex-1 px-4 py-8">
         <div className="rounded-md border border-border border-t-4 border-t-primary-dark bg-surface p-6">
-          <h1 className="mb-2 flex items-center gap-2 font-serif text-2xl font-bold text-primary-dark">
-            <Icon name="shield" size={22} />
+          <h1 className="mb-2 flex items-center gap-2.5 font-serif text-2xl font-bold text-primary-dark">
+            <BrandLogo size={30} />
             <span>{t.auth.loginTitle}</span>
           </h1>
           <p className="mb-6 text-sm text-muted">

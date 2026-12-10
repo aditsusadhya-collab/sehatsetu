@@ -91,7 +91,7 @@ export default function LandingPage() {
               </p>
             </div>
             <div className="rounded-md border border-border bg-surface p-4">
-              <p className="text-xs text-muted">{lang === 'hi' ? 'प्रमुख रोग श्रेणियाँ' : 'Seeded Conditions'}</p>
+              <p className="text-xs text-muted">{lang === 'hi' ? 'प्रमुख स्वास्थ्य स्थितियाँ' : 'Key Conditions'}</p>
               <p className="mt-1 text-2xl text-primary-dark">
                 <MotionStatNumber value={5} />
               </p>

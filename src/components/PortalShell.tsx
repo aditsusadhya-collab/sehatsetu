@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { BRAND } from '@/lib/brand';
 import type { UserRole, UserStatus } from '@/types/database';
+import { BrandLogo } from '@/components/BrandLogo';
 import { Icon, type IconName } from '@/components/Icon';
 import { FadeContent } from '@/components/motion/FadeContent';
 import { useMotionSettings } from '@/components/motion/MotionProvider';
@@ -153,10 +154,7 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <Link href="/" className="flex items-center gap-2 text-white">
-                <svg viewBox="0 0 32 32" className="h-7 w-7 shrink-0" aria-hidden="true">
-                  <rect width="32" height="32" rx="5" fill="#4F5E22" />
-                  <path d="M13 8h6v5h5v6h-5v5h-6v-5H8v-6h5z" fill="#FBF8F0" />
-                </svg>
+                <BrandLogo size={30} />
                 <span className="font-serif text-lg font-bold">
                   {lang === 'hi' ? BRAND.hi : BRAND.en}
                 </span>

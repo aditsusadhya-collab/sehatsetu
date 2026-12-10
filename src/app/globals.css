@@ -13,8 +13,15 @@
     min-height: 100vh;
     background-color: #FBF8F0;
     color: #26231B;
-    line-height: 1.5;
+    line-height: 1.55;
+    font-feature-settings: "kern" 1, "liga" 1;
     -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.01em;
   }
 
   button,

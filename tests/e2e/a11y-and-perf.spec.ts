@@ -57,10 +57,10 @@ test.describe('Phase 7 Accessibility (WCAG 2.1 AA / GIGW), Responsive & Performa
     await lowDataBtn.click();
     await expect(lowDataBtn).toContainText('Low Data: On');
 
-    // Devanagari switch renders Sehaj Sev Hindi title cleanly
+    // Devanagari switch renders Sehat Safe Hindi title cleanly
     await page.getByRole('button', { name: 'हिंदी' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('डॉक्टर के दौरों');
-    await expect(page.getByText('सहज सेव').first()).toBeVisible();
+    await expect(page.getByText('सेहत सेफ़').first()).toBeVisible();
 
     // Performance check on /, /login, /emergency
     for (const route of ['/', '/login', '/emergency']) {

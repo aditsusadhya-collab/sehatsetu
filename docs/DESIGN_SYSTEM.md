@@ -1,4 +1,4 @@
-# Sehaj Sev — Warm Civic Health Portal Design System
+# Sehat Safe — Warm Civic Health Portal Design System
 
 Target standard: Government-grade, warm parchment & olive institutional UI, WCAG 2.1 AA compliant (`>= 4.5:1` normal text, `>= 3:1` UI components & large display), zero cool blues/purples/slates, zero gradients or glass effects, `360px` mobile-first, bilingual English + Hindi (Devanagari).
 
@@ -55,10 +55,10 @@ Calculated via sRGB relative luminance ($L = 0.2126R + 0.7152G + 0.0722B$):
 | `ink` `#26231B` focus ring on `surface` `#FFFFFF` | **15.69 : 1** | 3.0 : 1 | **PASS** |
 
 ## 3. Typography (`next/font/google`, Self-Hosted)
-- **Body**: `Noto_Sans` (`400`, `500`, `600`) paired with `Noto_Sans_Devanagari` (`400`, `500`, `600`) — variable `--font-body`, `--font-devanagari`. Base size `16px`, `line-height: 1.5`.
-- **Headings**: `Source_Serif_4` (`600`, `700`) — variable `--font-serif` (`font-serif` utility on `h1`, `h2`, wordmark).
-- **IDs / Tokens / Clinical Numbers**: `IBM_Plex_Mono` (`400`, `500`) — variable `--font-mono` with `font-variant-numeric: tabular-nums`.
-- **Removed**: `Source Sans 3`.
+- **Body**: `Hind` (`400`, `500`, `600`, `700`) with native `latin` + `devanagari` subsets — variable `--font-body`. Base size `16px`, `line-height: 1.55`.
+- **Headings**: `Lora` (`500`, `600`, `700`) paired with `Tiro_Devanagari_Hindi` (`400`) — variable `--font-serif`, `--font-serif-hi` (`font-serif` utility on `h1`, `h2`, wordmark).
+- **IDs / Tokens / Clinical Numbers**: `DM_Mono` (`400`, `500`) — variable `--font-mono` with `font-variant-numeric: tabular-nums`.
+- **Removed**: `Source Sans 3`, `IBM Plex Mono`, `BlurText` hero blur reveal.
 
 ## 4. Layout, Chrome & Components
 - **Radius & Borders**: `4px–6px` (`rounded` / `rounded-md`), `1px solid border` (`#E1DAC4`), zero heavy drop shadows (`shadow-none` / subtle `shadow-sm` only on dialogs).

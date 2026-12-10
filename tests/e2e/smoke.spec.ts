@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('Sehaj Sev Public & 360px Mobile E2E Smoke', () => {
+test.describe('Sehat Safe Public & 360px Mobile E2E Smoke', () => {
   test('renders landing page, village cluster map, and switches EN/HI at 360px without horizontal overflow', async ({
     page,
   }) => {
@@ -33,12 +33,12 @@ test.describe('Sehaj Sev Public & 360px Mobile E2E Smoke', () => {
     page,
   }) => {
     await page.goto('/register');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Create Your Sehaj Sev Account');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Create Your Sehat Safe Account');
     await expect(page.locator('#reg-role')).toBeVisible();
 
     await page.getByRole('link', { name: 'Sign In' }).first().click();
     await expect(page).toHaveURL(/\/login$/);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Sign In to Sehaj Sev');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Sign In to Sehat Safe');
 
     await page.getByRole('link', { name: 'Emergency Numbers' }).first().click();
     await expect(page).toHaveURL(/\/emergency$/);

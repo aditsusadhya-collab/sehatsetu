@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type { Language } from '@/types/database';
 import { getCopy } from '@/lib/i18n';
-import { Icon } from '@/components/Icon';
+import { BrandLogo } from '@/components/BrandLogo';
 import { Stepper } from '@/components/motion/Stepper';
 import { PortalFooter } from '@/components/PortalFooter';
 import { PublicHeader } from '@/components/PublicHeader';
@@ -131,8 +131,8 @@ function RegisterFormContent() {
 
       <main className="mx-auto w-full max-w-lg flex-1 px-4 py-8">
         <div className="rounded-md border border-border border-t-4 border-t-primary-dark bg-surface p-6">
-          <h1 className="mb-3 flex items-center gap-2 font-serif text-2xl font-bold text-primary-dark">
-            <Icon name="user" size={22} />
+          <h1 className="mb-3 flex items-center gap-2.5 font-serif text-2xl font-bold text-primary-dark">
+            <BrandLogo size={30} />
             <span>{t.auth.registerTitle}</span>
           </h1>
           <div className="mb-4">

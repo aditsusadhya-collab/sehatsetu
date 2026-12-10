@@ -1,5 +1,5 @@
-const CACHE_NAME = 'sehajsev-emergency-v1';
-const OFFLINE_URLS = ['/emergency'];
+const CACHE_NAME = 'sehatsafe-emergency-v1';
+const OFFLINE_URLS = ['/emergency', '/logo.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -20,8 +20,11 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  // Strictly cache ONLY the static public emergency helpline page; never cache API or portal HTML
-  if (url.origin === self.location.origin && url.pathname === '/emergency') {
+  // Strictly cache ONLY the static public emergency helpline page and brand mark; never cache API or portal HTML
+  if (
+    url.origin === self.location.origin &&
+    (url.pathname === '/emergency' || url.pathname === '/logo.svg')
+  ) {
     event.respondWith(
       fetch(event.request)
         .then((response) => {

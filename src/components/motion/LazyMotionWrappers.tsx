@@ -3,33 +3,11 @@
 import React, { Suspense, lazy } from 'react';
 import { useMotionSettings } from '@/components/motion/MotionProvider';
 
-const LazyBlurText = lazy(() => import('@/components/motion/BlurText'));
 const LazyCountUp = lazy(() => import('@/components/motion/CountUp'));
 const LazyScrollVelocity = lazy(() => import('@/components/motion/ScrollVelocity'));
 
 export function MotionHeroHeading({ text, className }: { text: string; className?: string }) {
-  const { disableMotion } = useMotionSettings();
-
-  if (disableMotion) {
-    return <h1 className={className}>{text}</h1>;
-  }
-
-  return (
-    <h1 className={className}>
-      <Suspense fallback={<span>{text}</span>}>
-        <LazyBlurText
-          text={text}
-          delay={30}
-          stepDuration={0.22}
-          animateBy="words"
-          direction="bottom"
-          blur={4}
-          distance={8}
-          trigger="load"
-        />
-      </Suspense>
-    </h1>
-  );
+  return <h1 className={className}>{text}</h1>;
 }
 
 export function MotionStatNumber({

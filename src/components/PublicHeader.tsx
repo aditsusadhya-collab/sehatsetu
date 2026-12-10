@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { Language } from '@/types/database';
 import { getCopy } from '@/lib/i18n';
+import { BrandLogo } from '@/components/BrandLogo';
 import { Icon } from '@/components/Icon';
 import { useMotionSettings } from '@/components/motion/MotionProvider';
 
@@ -47,15 +48,7 @@ export function PublicHeader({ lang, onToggleLang }: PublicHeaderProps) {
       {/* Main navigation bar */}
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
         <Link href="/" className="flex items-center gap-2.5">
-          <svg
-            viewBox="0 0 36 36"
-            className="h-9 w-9 shrink-0"
-            aria-hidden="true"
-          >
-            <rect width="36" height="36" rx="6" fill="#3C4818" />
-            <rect x="3" y="3" width="30" height="30" rx="4" fill="none" stroke="#D9730D" strokeWidth="1.5" />
-            <path d="M15 9h6v6h6v6h-6v6h-6v-6H9v-6h6z" fill="#FBF8F0" />
-          </svg>
+          <BrandLogo size={38} />
           <div>
             <span className="block font-serif text-xl font-bold text-primary-dark">{t.brand}</span>
             <span className="block text-xs text-muted">

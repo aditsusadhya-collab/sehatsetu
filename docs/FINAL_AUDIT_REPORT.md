@@ -1,9 +1,9 @@
-# Sehaj Sev (`sehatsetu`) — Final Audit & Upgrade Report
+# Sehat Safe (`sehatsetu`) — Final Audit & Upgrade Report
 
 Date: 2026-12-10 | Branch: `chore/full-audit`
 
 ## 1. Executive Summary
-Completed a 7-phase security, deployment, WCAG 2.1 AA UI, purposeful motion, and rebranding upgrade on the `sehatsetu` package (rebranded to **Sehaj Sev** / **सहज सेव** in all user-visible interfaces while keeping package/directory/DB schema identifiers untouched). Zero critical/high code security issues remain open; 39 Vitest tests (including live Supabase Postgres RLS) and 7 Playwright E2E + `@axe-core/playwright` checks pass cleanly.
+Completed a 7-phase security, deployment, WCAG 2.1 AA UI, purposeful motion, and rebranding upgrade on the `sehatsetu` package (rebranded to **Sehat Safe** / **सेहत सेफ़** with a custom `<BrandLogo />` emblem across UI, `icon.svg`, `public/logo.svg`, and PWA manifest, paired with humanized typography `Hind`, `Lora`, `Tiro Devanagari Hindi`, and `DM Mono`). Zero critical/high code security issues remain open; 39 Vitest tests (including live Supabase Postgres RLS) and 7 Playwright E2E + `@axe-core/playwright` checks pass cleanly.
 
 ## 2. Audit Findings, Fixes & Verification Evidence
 

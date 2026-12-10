@@ -296,13 +296,13 @@ describe('Phase 1 security hardening (CSP, uploads, password policy, production 
     }
   });
 
-  it('uses centralized Sehaj Sev brand constant across i18n and health endpoint', async () => {
-    expect(BRAND.en).toBe('Sehaj Sev');
-    expect(BRAND.hi).toBe('सहज सेव');
-    expect(getCopy('en').brand).toBe('Sehaj Sev');
-    expect(getCopy('hi').brand).toBe('सहज सेव');
+  it('uses centralized Sehat Safe brand constant across i18n and health endpoint', async () => {
+    expect(BRAND.en).toBe('Sehat Safe');
+    expect(BRAND.hi).toBe('सेहत सेफ़');
+    expect(getCopy('en').brand).toBe('Sehat Safe');
+    expect(getCopy('hi').brand).toBe('सेहत सेफ़');
     const healthRes = await healthGet();
     const healthJson = await healthRes.json();
-    expect(healthJson.service).toBe('sehaj-sev');
+    expect(healthJson.service).toBe('sehat-safe');
   });
 });

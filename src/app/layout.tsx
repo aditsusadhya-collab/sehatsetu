@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { IBM_Plex_Mono, Noto_Sans, Noto_Sans_Devanagari, Source_Serif_4 } from 'next/font/google';
+import { DM_Mono, Hind, Lora, Tiro_Devanagari_Hindi } from 'next/font/google';
 import { BRAND } from '@/lib/brand';
 import { MotionProvider } from '@/components/motion/MotionProvider';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
@@ -7,28 +7,28 @@ import './globals.css';
 
 export const dynamic = 'force-dynamic';
 
-const notoSans = Noto_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+const hind = Hind({
+  subsets: ['latin', 'devanagari'],
+  weight: ['400', '500', '600', '700'],
   variable: '--font-body',
   display: 'swap',
 });
 
-const devanagari = Noto_Sans_Devanagari({
-  subsets: ['devanagari'],
-  weight: ['400', '500', '600'],
-  variable: '--font-devanagari',
-  display: 'swap',
-});
-
-const sourceSerif = Source_Serif_4({
+const lora = Lora({
   subsets: ['latin'],
-  weight: ['600', '700'],
+  weight: ['500', '600', '700'],
   variable: '--font-serif',
   display: 'swap',
 });
 
-const ibmPlexMono = IBM_Plex_Mono({
+const tiroDevanagari = Tiro_Devanagari_Hindi({
+  subsets: ['devanagari'],
+  weight: ['400'],
+  variable: '--font-serif-hi',
+  display: 'swap',
+});
+
+const dmMono = DM_Mono({
   subsets: ['latin'],
   weight: ['400', '500'],
   variable: '--font-mono',
@@ -38,6 +38,10 @@ const ibmPlexMono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: `${BRAND.en} — Rural Continuity of Care`,
   description: BRAND.description,
+  icons: {
+    icon: '/icon.svg',
+    apple: '/logo.svg',
+  },
 };
 
 export default function RootLayout({
@@ -48,7 +52,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${notoSans.variable} ${devanagari.variable} ${sourceSerif.variable} ${ibmPlexMono.variable}`}
+      className={`${hind.variable} ${lora.variable} ${tiroDevanagari.variable} ${dmMono.variable}`}
     >
       <body className="font-sans text-base text-ink bg-canvas">
         <MotionProvider>{children}</MotionProvider>
