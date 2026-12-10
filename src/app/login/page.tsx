@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import type { Language, UserRole } from '@/types/database';
 import { getCopy } from '@/lib/i18n';
+import { Icon } from '@/components/Icon';
+import { PortalFooter } from '@/components/PortalFooter';
 import { PublicHeader } from '@/components/PublicHeader';
 
 function portalPathForRole(role: UserRole): string {
@@ -12,8 +14,12 @@ function portalPathForRole(role: UserRole): string {
   return `/${role}`;
 }
 
-export default function LoginPage() {
+function LoginFormContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const pendingFlag = searchParams.get('pending') === '1';
+  const suspendedFlag = searchParams.get('suspended') === '1';
+
   const [lang, setLang] = useState<Language>('en');
   const t = getCopy(lang);
 
@@ -48,18 +54,33 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-canvas">
+    <div className="flex min-h-screen flex-col bg-canvas">
       <PublicHeader lang={lang} onToggleLang={setLang} />
 
-      <main className="mx-auto max-w-md px-4 py-8">
-        <div className="rounded-lg border border-border border-t-4 border-t-primary-dark bg-surface p-6">
-          <h1 className="mb-2 text-2xl font-semibold text-primary-dark">{t.auth.loginTitle}</h1>
+      <main className="mx-auto w-full max-w-md flex-1 px-4 py-8">
+        <div className="rounded-md border border-border border-t-4 border-t-primary-dark bg-surface p-6">
+          <h1 className="mb-2 flex items-center gap-2 font-serif text-2xl font-bold text-primary-dark">
+            <Icon name="shield" size={22} />
+            <span>{t.auth.loginTitle}</span>
+          </h1>
           <p className="mb-6 text-sm text-muted">
             Staff accounts require administrator approval before portal access. Doctors and administrators also verify with MFA.
           </p>
 
+          {pendingFlag && (
+            <div className="mb-4 rounded border border-status-warn/35 bg-status-warn-bg p-3 text-sm text-status-warn">
+              Your staff account is pending administrator verification.
+            </div>
+          )}
+
+          {suspendedFlag && (
+            <div className="mb-4 rounded border border-status-urgent/35 bg-status-urgent-bg p-3 text-sm text-status-urgent">
+              Your account is suspended. Please contact your clinic administrator.
+            </div>
+          )}
+
           {error && (
-            <div className="mb-4 rounded-md border border-status-urgent/30 bg-status-urgent-bg p-3 text-sm text-status-urgent">
+            <div className="mb-4 rounded border border-status-urgent/35 bg-status-urgent-bg p-3 text-sm text-status-urgent">
               {error}
             </div>
           )}
@@ -76,7 +97,7 @@ export default function LoginPage() {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="min-h-11 w-full rounded-md border border-border bg-surface px-3 py-2 text-base text-ink focus:border-primary focus:outline-none"
+                className="min-h-11 w-full rounded border border-border-strong bg-surface px-3 py-2 text-base text-ink focus:border-primary"
               />
             </div>
 
@@ -91,14 +112,14 @@ export default function LoginPage() {
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="min-h-11 w-full rounded-md border border-border bg-surface px-3 py-2 text-base text-ink focus:border-primary focus:outline-none"
+                className="min-h-11 w-full rounded border border-border-strong bg-surface px-3 py-2 text-base text-ink focus:border-primary"
               />
             </div>
 
             <button
               type="submit"
               disabled={submitting}
-              className="min-h-11 w-full rounded-md bg-primary px-4 py-2 text-base font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+              className="min-h-11 w-full rounded bg-primary px-4 py-2 text-base font-medium text-white hover:bg-primary-dark disabled:opacity-60"
             >
               {submitting ? 'Signing in...' : t.auth.submitLogin}
             </button>
@@ -106,12 +127,28 @@ export default function LoginPage() {
 
           <p className="mt-5 text-sm text-muted">
             New to SehatSetu?{' '}
-            <Link href="/register" className="font-medium text-primary underline">
+            <Link href="/register" className="font-medium text-primary underline hover:text-primary-dark">
               {t.nav.register}
             </Link>
           </p>
         </div>
       </main>
+
+      <PortalFooter lang={lang} />
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-canvas p-8 text-center text-base text-muted">
+          Loading sign-in form...
+        </div>
+      }
+    >
+      <LoginFormContent />
+    </Suspense>
   );
 }

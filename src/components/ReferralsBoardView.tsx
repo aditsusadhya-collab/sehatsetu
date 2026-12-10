@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { Icon } from '@/components/Icon';
 import { StatusBadge } from '@/components/StatusBadge';
 import type { ReferralStatus } from '@/lib/clinical/referrals';
 
@@ -57,9 +58,7 @@ export function ReferralsBoardView({
   const [stepNotes, setStepNotes] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const loadReferrals = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchReferrals = useCallback(async () => {
     try {
       const qs = tasksOnly ? '?tasksOnly=true&limit=50' : '?limit=50';
       const res = await fetch(`/api/v1/referrals${qs}`, { cache: 'no-store' });
@@ -69,6 +68,7 @@ export function ReferralsBoardView({
         return;
       }
       const list = (json.items ?? []) as ReferralItem[];
+      setError(null);
       setItems(list);
       const defaults: Record<string, ReferralStatus> = {};
       for (const r of list) {
@@ -84,8 +84,14 @@ export function ReferralsBoardView({
   }, [tasksOnly]);
 
   useEffect(() => {
-    loadReferrals();
-  }, [loadReferrals]);
+    void fetchReferrals();
+  }, [fetchReferrals]);
+
+  function refreshReferrals() {
+    setLoading(true);
+    setError(null);
+    void fetchReferrals();
+  }
 
   async function submitTransition(item: ReferralItem) {
     const next = targetStatus[item.id];
@@ -113,7 +119,7 @@ export function ReferralsBoardView({
         return;
       }
       setSuccess(`Referral for ${item.patientName} updated to ${json.toStatus}.`);
-      await loadReferrals();
+      await fetchReferrals();
     } catch {
       setError('Network error updating referral');
     } finally {
@@ -125,21 +131,24 @@ export function ReferralsBoardView({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface p-5">
         <div>
-          <h1 className="text-xl font-semibold text-ink">{title}</h1>
+          <h1 className="flex items-center gap-2 font-serif text-xl font-bold text-primary-dark">
+            <Icon name="referrals" size={20} />
+            <span>{title}</span>
+          </h1>
           <p className="text-sm text-muted">{subtitle}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => setTasksOnly((v) => !v)}
-            className="min-h-11 rounded-md border border-border bg-canvas px-3 text-sm text-ink"
+            className="min-h-11 rounded border border-border-strong bg-canvas px-3 text-sm text-ink hover:bg-primary-soft"
           >
             {tasksOnly ? 'Show All Referrals' : 'Missed & Overdue Tasks Only'}
           </button>
           <button
             type="button"
-            onClick={loadReferrals}
-            className="min-h-11 rounded-md border border-border bg-surface px-3 text-sm text-ink"
+            onClick={refreshReferrals}
+            className="min-h-11 rounded border border-border-strong bg-surface px-3 text-sm text-ink hover:bg-canvas"
           >
             Refresh
           </button>

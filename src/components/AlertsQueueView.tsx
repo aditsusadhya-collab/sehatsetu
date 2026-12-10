@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { Icon } from '@/components/Icon';
 import { StatusBadge } from '@/components/StatusBadge';
 
 export interface AlertRow {
@@ -29,9 +30,7 @@ export function AlertsQueueView({
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const loadAlerts = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchAlerts = useCallback(async () => {
     try {
       const qs = filterOpenOnly ? '?status=open,escalated,acknowledged&limit=50' : '?limit=50';
       const res = await fetch(`/api/v1/alerts${qs}`, { cache: 'no-store' });
@@ -40,6 +39,7 @@ export function AlertsQueueView({
         setError(json?.message ?? 'Unable to load alerts');
         return;
       }
+      setError(null);
       setAlerts((json.items ?? []) as AlertRow[]);
     } catch {
       setError('Network error loading alerts');
@@ -49,8 +49,14 @@ export function AlertsQueueView({
   }, [filterOpenOnly]);
 
   useEffect(() => {
-    loadAlerts();
-  }, [loadAlerts]);
+    void fetchAlerts();
+  }, [fetchAlerts]);
+
+  function refreshAlerts() {
+    setLoading(true);
+    setError(null);
+    void fetchAlerts();
+  }
 
   async function updateAlert(alertId: string, status: 'acknowledged' | 'resolved') {
     setBusyId(alertId);
@@ -74,7 +80,7 @@ export function AlertsQueueView({
         return;
       }
       setSuccess(`Alert marked ${json.status}.`);
-      await loadAlerts();
+      await fetchAlerts();
     } catch {
       setError('Network error updating alert');
     } finally {
@@ -86,7 +92,10 @@ export function AlertsQueueView({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface p-5">
         <div>
-          <h1 className="text-xl font-semibold text-ink">Clinical Alerts</h1>
+          <h1 className="flex items-center gap-2 font-serif text-xl font-bold text-primary-dark">
+            <Icon name="urgent" size={20} className="text-status-urgent" />
+            <span>Clinical Alerts</span>
+          </h1>
           <p className="text-sm text-muted">
             Urgent readings and symptoms appear immediately. Unacknowledged urgent alerts escalate after 15 minutes.
           </p>
@@ -95,14 +104,14 @@ export function AlertsQueueView({
           <button
             type="button"
             onClick={() => setFilterOpenOnly((v) => !v)}
-            className="min-h-11 rounded-md border border-border bg-canvas px-3 text-sm text-ink"
+            className="min-h-11 rounded border border-border-strong bg-canvas px-3 text-sm text-ink hover:bg-primary-soft"
           >
             {filterOpenOnly ? 'Show Resolved Too' : 'Active Alerts Only'}
           </button>
           <button
             type="button"
-            onClick={loadAlerts}
-            className="min-h-11 rounded-md border border-border bg-surface px-3 text-sm text-ink"
+            onClick={refreshAlerts}
+            className="min-h-11 rounded border border-border-strong bg-surface px-3 text-sm text-ink hover:bg-canvas"
           >
             Refresh
           </button>

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { Icon } from '@/components/Icon';
 import { StatusBadge } from '@/components/StatusBadge';
 
 export interface TimelineEntry {
@@ -64,9 +65,7 @@ export function PatientTimelineView({
   const [reviewMsg, setReviewMsg] = useState<string | null>(null);
   const [reviewBusy, setReviewBusy] = useState(false);
 
-  const loadTimeline = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchTimeline = useCallback(async () => {
     try {
       const [pRes, tRes] = await Promise.all([
         fetch(`/api/v1/patients/${patientId}`, { cache: 'no-store' }),
@@ -77,6 +76,7 @@ export function PatientTimelineView({
         setError(tJson?.message ?? pJson?.message ?? 'Unable to load patient timeline');
         return;
       }
+      setError(null);
       setPatient(pJson);
       setItems((tJson.items ?? []) as TimelineEntry[]);
     } catch {
@@ -87,8 +87,14 @@ export function PatientTimelineView({
   }, [patientId]);
 
   useEffect(() => {
-    loadTimeline();
-  }, [loadTimeline]);
+    void fetchTimeline();
+  }, [fetchTimeline]);
+
+  function refreshTimeline() {
+    setLoading(true);
+    setError(null);
+    void fetchTimeline();
+  }
 
   async function openDocument(documentId: string) {
     setDocLoading(true);
@@ -143,7 +149,7 @@ export function PatientTimelineView({
       }
       setReviewMsg(`Extraction marked ${data.reviewStatus}.`);
       await openDocument(selectedDoc.id);
-      await loadTimeline();
+      await fetchTimeline();
     } catch {
       setError('Network error submitting review');
     } finally {
@@ -165,8 +171,8 @@ export function PatientTimelineView({
         <p className="mb-3 text-base text-status-urgent">{error}</p>
         <button
           type="button"
-          onClick={loadTimeline}
-          className="min-h-11 rounded-md bg-primary px-4 text-sm text-white"
+          onClick={refreshTimeline}
+          className="min-h-11 rounded bg-primary px-4 text-sm text-white hover:bg-primary-dark"
         >
           Retry
         </button>
@@ -318,7 +324,7 @@ export function PatientTimelineView({
                 </>
               ) : (
                 <p className="text-sm text-muted">
-                  Extraction has not completed yet or AI OCR consent was not granted.
+                  Machine extraction (reviewed by clinician) has not completed yet or OCR consent was not granted.
                 </p>
               )}
             </div>
@@ -334,11 +340,14 @@ export function PatientTimelineView({
 
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-ink">Health Timeline</h2>
+          <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-ink">
+            <Icon name="clipboard" size={18} />
+            <span>Health Timeline</span>
+          </h2>
           <button
             type="button"
-            onClick={loadTimeline}
-            className="min-h-11 rounded-md border border-border bg-surface px-3 text-sm text-ink"
+            onClick={refreshTimeline}
+            className="min-h-11 rounded border border-border-strong bg-surface px-3 text-sm text-ink hover:bg-canvas"
           >
             Refresh
           </button>

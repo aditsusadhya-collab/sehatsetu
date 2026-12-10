@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type { Language } from '@/types/database';
 import { getCopy } from '@/lib/i18n';
+import { PortalFooter } from '@/components/PortalFooter';
 import { PublicHeader } from '@/components/PublicHeader';
 import { StatusBadge } from '@/components/StatusBadge';
 
@@ -43,9 +44,7 @@ function RegisterFormContent() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [createdResult, setCreatedResult] = useState<{ role: string; status: string } | null>(null);
 
-  const loadVillages = useCallback(async () => {
-    setVillagesLoading(true);
-    setVillagesError(null);
+  const fetchVillages = useCallback(async () => {
     try {
       const res = await fetch('/api/v1/villages', { cache: 'no-store' });
       const data = await res.json();
@@ -54,6 +53,7 @@ function RegisterFormContent() {
         return;
       }
       const items = (data.items ?? []) as VillageOption[];
+      setVillagesError(null);
       setVillages(items);
       if (items.length > 0) {
         setVillageId((prev) => {
@@ -69,8 +69,14 @@ function RegisterFormContent() {
   }, []);
 
   useEffect(() => {
-    loadVillages();
-  }, [loadVillages]);
+    void fetchVillages();
+  }, [fetchVillages]);
+
+  function retryLoadVillages() {
+    setVillagesLoading(true);
+    setVillagesError(null);
+    void fetchVillages();
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -112,12 +118,12 @@ function RegisterFormContent() {
   }
 
   return (
-    <div className="min-h-screen bg-canvas">
+    <div className="flex min-h-screen flex-col bg-canvas">
       <PublicHeader lang={lang} onToggleLang={setLang} />
 
-      <main className="mx-auto max-w-lg px-4 py-8">
-        <div className="rounded-lg border border-border border-t-4 border-t-primary-dark bg-surface p-6">
-          <h1 className="mb-4 text-2xl font-semibold text-primary-dark">{t.auth.registerTitle}</h1>
+      <main className="mx-auto w-full max-w-lg flex-1 px-4 py-8">
+        <div className="rounded-md border border-border border-t-4 border-t-primary-dark bg-surface p-6">
+          <h1 className="mb-4 font-serif text-2xl font-bold text-primary-dark">{t.auth.registerTitle}</h1>
 
           {createdResult ? (
             <div className="space-y-4">
@@ -233,9 +239,9 @@ function RegisterFormContent() {
                   <p className="text-sm text-muted">Loading village sectors...</p>
                 )}
                 {!villagesLoading && villagesError && (
-                  <div className="rounded-md border border-status-urgent/30 bg-status-urgent-bg p-3 text-sm text-status-urgent">
+                  <div className="rounded border border-status-urgent/35 bg-status-urgent-bg p-3 text-sm text-status-urgent">
                     {villagesError}{' '}
-                    <button type="button" onClick={loadVillages} className="underline">
+                    <button type="button" onClick={retryLoadVillages} className="underline">
                       Retry
                     </button>
                   </div>
@@ -334,12 +340,14 @@ function RegisterFormContent() {
 
           <p className="mt-5 text-sm text-muted">
             Already registered?{' '}
-            <Link href="/login" className="font-medium text-primary underline">
+            <Link href="/login" className="font-medium text-primary underline hover:text-primary-dark">
               {t.nav.login}
             </Link>
           </p>
         </div>
       </main>
+
+      <PortalFooter lang={lang} />
     </div>
   );
 }
