@@ -1,9 +1,15 @@
 # Audit & Upgrade State
 
-- **Current Phase**: Phase 6 committed -> executing Phase 7 (Full Checkup, A11y, Performance & Final Report)
+- **Current Phase**: ALL PHASES (0–7) COMPLETE on branch `chore/full-audit`
 - **Git Branch**: `chore/full-audit` (in `sehatsetu/`)
 - **Completed**:
-  - Phases 0–5 committed (`8ea070a`).
-  - Phase 6: Centralized brand in `src/lib/brand.ts` (`Sehaj Sev` / `सहज सेव` / `sehaj-sev`), updated all user-visible strings (`layout.tsx`, `manifest.ts`, `i18n.ts`, `login`, `MfaGate`, `PortalFooter`, `PortalShell`, `prompts.ts`, `README.md`, `docs/*`), updated `public/sw.js` (`sehajsev-emergency-v1`), `rate-limit.ts` prefix (`sehajsev:rl`), `/api/v1/health` (`sehaj-sev`), and tests (`39/39` Vitest, `3/3` E2E).
+  - Phase 0: Baseline (`docs/BASELINE.md`), Project Map (`docs/PROJECT_MAP.md`), `.gitignore` hygiene.
+  - Phase 1: Security Audit (`docs/SECURITY_AUDIT.md`), `src/proxy.ts` nonce CSP + portal guard, XSS fixes, fail-closed rate limiting, route hardenings, `eslint-config-next@16.5.1`.
+  - Phase 2: Deployment Audit (`docs/DEPLOYMENT_AUDIT.md`), `docs/DEPLOY.md`, `vercel.json`, GET/POST cron, env boot validation, `/api/v1/health/ready`, error/loading/robots/manifest/icon/sw.js, `seed.ts` guard, IST dates.
+  - Phase 3: UI Audit (`docs/UI_AUDIT.md`) & Warm Civic WCAG AA Design System (`docs/DESIGN_SYSTEM.md`).
+  - Phase 4: Warm civic implementation across all 30 pages & shared views, Phosphor `<Icon>`, 0 cool colors, 0 React 19 lint errors/warnings.
+  - Phase 5: React Bits motion components (`BlurText`, `CountUp`, `ScrollVelocity`, `FadeContent`, `AnimatedList`, `Stepper`, `BarDrawChart`), Low-Data toggle, `prefers-reduced-motion`, live polling timestamps.
+  - Phase 6: Centralized brand (`src/lib/brand.ts`) and renamed product strings to `Sehaj Sev` / `सहज सेव`.
+  - Phase 7: Axe WCAG 2.1 AA E2E across 360/768/1280px (`7/7` Playwright passed), `39/39` Vitest passed, `docs/FINAL_AUDIT_REPORT.md`.
 - **Next**:
-  - Phase 7: Axe/Playwright accessibility checks at 360px/768px/1280px + keyboard + Devanagari, Performance/Lighthouse audit, full verification suite (`ai:verify`, `type-check`, `lint`, `test`, `build`, `test:e2e`), write `docs/FINAL_AUDIT_REPORT.md`, commit Phase 7, and deliver compact final summary.
+  - Owner manual steps listed in `docs/FINAL_AUDIT_REPORT.md` & `docs/DEPLOY.md` (rotate keys, push migrations `0006`–`0008`, set Vercel/Upstash env vars, configure 1–5 min cron).

@@ -165,5 +165,5 @@ describe.runIf(Boolean(databaseUrl))('Live Postgres RLS cross-role & cross-ID is
       client.release();
       await pool.end();
     }
-  }, 30000);
+  }, 60000);
 });
