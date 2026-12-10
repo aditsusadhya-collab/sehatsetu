@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { BRAND } from '@/lib/brand';
 import type { UserRole, UserStatus } from '@/types/database';
 import { Icon, type IconName } from '@/components/Icon';
 import { FadeContent } from '@/components/motion/FadeContent';
@@ -157,7 +158,7 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
                   <path d="M13 8h6v5h5v6h-5v5h-6v-5H8v-6h5z" fill="#FBF8F0" />
                 </svg>
                 <span className="font-serif text-lg font-bold">
-                  {lang === 'hi' ? 'सेहतसेतु' : 'SehatSetu'}
+                  {lang === 'hi' ? BRAND.hi : BRAND.en}
                 </span>
               </Link>
               <span className="rounded border border-white/25 bg-white/10 px-2 py-0.5 text-xs font-medium text-white">

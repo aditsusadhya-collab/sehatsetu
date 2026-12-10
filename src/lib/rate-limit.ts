@@ -1,5 +1,6 @@
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
+import { BRAND } from '@/lib/brand';
 import { apiError } from '@/lib/security';
 
 export type RateLimitBucket =
@@ -99,7 +100,7 @@ function getLimiter(bucket: RateLimitBucket): Ratelimit | null {
   const limiter = new Ratelimit({
     redis,
     limiter: Ratelimit.slidingWindow(cfg.max, `${cfg.windowSeconds} s`),
-    prefix: `sehatsetu:rl:${bucket}`,
+    prefix: `${BRAND.rateLimitPrefix}:${bucket}`,
   });
   limiters.set(bucket, limiter);
   return limiter;

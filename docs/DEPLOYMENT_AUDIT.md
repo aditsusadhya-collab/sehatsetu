@@ -1,4 +1,4 @@
-# SehatSetu — Phase 2 Deployment Audit Report
+# Sehaj Sev — Phase 2 Deployment Audit Report
 
 Date: 2026-12-09 | Target: Vercel (Next.js 16) + Supabase + Upstash Redis
 

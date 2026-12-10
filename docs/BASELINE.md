@@ -1,4 +1,4 @@
-# SehatSetu — Phase 0 Baseline Report
+# Sehaj Sev — Phase 0 Baseline Report
 
 Recorded: 2026-12-09 (branch `chore/full-audit`)
 

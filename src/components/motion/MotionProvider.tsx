@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { MotionConfig, useReducedMotion } from 'motion/react';
+import { BRAND } from '@/lib/brand';
 
 interface MotionSettingsContextValue {
   lowData: boolean;
@@ -17,7 +18,7 @@ const MotionSettingsContext = createContext<MotionSettingsContextValue>({
   toggleLowData: () => undefined,
 });
 
-const STORAGE_KEY = 'sehatsetu:low-data';
+const STORAGE_KEY = BRAND.lowDataStorageKey;
 
 export function MotionProvider({ children }: { children: React.ReactNode }) {
   const prefersReduced = Boolean(useReducedMotion());

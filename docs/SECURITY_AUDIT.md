@@ -1,4 +1,4 @@
-# SehatSetu — Phase 1 Security Audit & Remediation Report
+# Sehaj Sev — Phase 1 Security Audit & Remediation Report
 
 Date: 2026-12-09 | Branch: `chore/full-audit`
 

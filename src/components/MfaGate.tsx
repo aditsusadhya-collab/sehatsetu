@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { BRAND } from '@/lib/brand';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { StatusBadge } from '@/components/StatusBadge';
 
@@ -47,7 +48,7 @@ export function MfaGate({ role, onVerified }: MfaGateProps) {
         } else {
           const { data: enrolled, error: enrollError } = await supabase.auth.mfa.enroll({
             factorType: 'totp',
-            friendlyName: `SehatSetu ${role}`,
+            friendlyName: `${BRAND.en} ${role}`,
           });
           if (enrollError) throw enrollError;
           if (active) {

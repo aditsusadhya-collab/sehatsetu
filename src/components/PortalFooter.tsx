@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import { BRAND } from '@/lib/brand';
 import type { Language } from '@/types/database';
 
 export function PortalFooter({ lang = 'en' }: { lang?: Language }) {
@@ -12,7 +13,7 @@ export function PortalFooter({ lang = 'en' }: { lang?: Language }) {
       <div className="mx-auto flex max-w-5xl flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div>
           <p className="font-serif text-base font-semibold text-white">
-            {isHi ? 'सेहतसेतु' : 'SehatSetu'}
+            {isHi ? BRAND.hi : BRAND.en}
           </p>
           <p className="text-xs text-primary-soft">
             {isHi

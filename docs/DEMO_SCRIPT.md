@@ -1,4 +1,4 @@
-# SehatSetu — 3-Minute Hackathon Demo Script
+# Sehaj Sev — 3-Minute Hackathon Demo Script
 
 All demo records are fictional.
 

@@ -1,8 +1,9 @@
+import { BRAND } from '@/lib/brand';
 import type { Language } from '@/types/database';
 
 export const copy = {
   en: {
-    brand: 'SehatSetu',
+    brand: BRAND.en,
     tagline: 'Rural Continuity of Care — Every 15 Days & Every Day Between',
     emergencyBanner: 'Emergency? Call 108 (Ambulance) or 112 (National Emergency) immediately.',
     nav: {
@@ -15,11 +16,11 @@ export const copy = {
     landing: {
       title: 'Connected village healthcare between doctor visits',
       subtitle:
-        'A doctor visits once every 15 days. SehatSetu keeps patient records, medicine reminders, urgent vital alerts, referrals, and village pharmacy stock connected all month.',
+        `A doctor visits once every 15 days. ${BRAND.en} keeps patient records, medicine reminders, urgent vital alerts, referrals, and village pharmacy stock connected all month.`,
       getStarted: 'Create Account',
       signIn: 'Sign In to Portal',
       emergencyCta: 'View Emergency Numbers (Works Offline)',
-      rolesTitle: 'Who uses SehatSetu',
+      rolesTitle: `Who uses ${BRAND.en}`,
       roles: [
         {
           title: 'Patients',
@@ -40,8 +41,8 @@ export const copy = {
       ],
     },
     auth: {
-      loginTitle: 'Sign In to SehatSetu',
-      registerTitle: 'Create Your SehatSetu Account',
+      loginTitle: `Sign In to ${BRAND.en}`,
+      registerTitle: `Create Your ${BRAND.en} Account`,
       email: 'Email address',
       password: 'Password',
       fullName: 'Full name',
@@ -78,7 +79,7 @@ export const copy = {
     },
   },
   hi: {
-    brand: 'सेहतसेतु',
+    brand: BRAND.hi,
     tagline: 'ग्रामीण निरंतर स्वास्थ्य सेवा — हर 15 दिन और उसके बीच हर दिन',
     emergencyBanner: 'आपातकाल? तुरंत 108 (एम्बुलेंस) या 112 (राष्ट्रीय आपातकालीन सेवा) पर कॉल करें।',
     nav: {
@@ -91,11 +92,11 @@ export const copy = {
     landing: {
       title: 'डॉक्टर के दौरों के बीच जुड़ा हुआ गाँव स्वास्थ्य रिकॉर्ड',
       subtitle:
-        'डॉक्टर हर 15 दिन में एक बार आते हैं। सेहतसेतु पूरे महीने मरीज के रिकॉर्ड, दवा रिमाइंडर, जरूरी अलर्ट, रेफरल और गाँव की फार्मेसी स्टॉक को जोड़े रखता है।',
+        `डॉक्टर हर 15 दिन में एक बार आते हैं। ${BRAND.hi} पूरे महीने मरीज के रिकॉर्ड, दवा रिमाइंडर, जरूरी अलर्ट, रेफरल और गाँव की फार्मेसी स्टॉक को जोड़े रखता है।`,
       getStarted: 'खाता बनाएँ',
       signIn: 'पोर्टल में साइन इन करें',
       emergencyCta: 'आपातकालीन नंबर देखें (ऑफलाइन भी उपलब्ध)',
-      rolesTitle: 'सेहतसेतु का उपयोग कौन करता है',
+      rolesTitle: `${BRAND.hi} का उपयोग कौन करता है`,
       roles: [
         {
           title: 'मरीज़',
@@ -116,8 +117,8 @@ export const copy = {
       ],
     },
     auth: {
-      loginTitle: 'सेहतसेतु में साइन इन करें',
-      registerTitle: 'नया सेहतसेतु खाता बनाएँ',
+      loginTitle: `${BRAND.hi} में साइन इन करें`,
+      registerTitle: `नया ${BRAND.hi} खाता बनाएँ`,
       email: 'ईमेल पता',
       password: 'पासवर्ड',
       fullName: 'पूरा नाम',

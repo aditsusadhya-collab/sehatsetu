@@ -1,4 +1,4 @@
-# SehatSetu — Phase 3 UI Audit Report
+# Sehaj Sev — Phase 3 UI Audit Report
 
 Date: 2026-12-09 | Branch: `chore/full-audit`
 

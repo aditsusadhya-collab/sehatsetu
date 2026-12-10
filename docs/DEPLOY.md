@@ -1,4 +1,4 @@
-# SehatSetu — Production Deployment Runbook (`Vercel` + `Supabase` + `Upstash`)
+# Sehaj Sev — Production Deployment Runbook (`Vercel` + `Supabase` + `Upstash`)
 
 ## 1. Environment Variable Matrix
 

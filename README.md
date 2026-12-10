@@ -1,9 +1,9 @@
-# SehatSetu — Rural Continuity-of-Care Platform
+# Sehaj Sev — Rural Continuity-of-Care Platform
 
-SehatSetu bridges the 15-day gap between visiting doctors in rural clinics by connecting patients, village health workers, doctors, local pharmacies, and administrators on one role-isolated platform.
+Sehaj Sev bridges the 15-day gap between visiting doctors in rural clinics by connecting patients, village health workers, doctors, local pharmacies, and administrators on one role-isolated platform. *(Workspace package/directory: `sehatsetu`.)*
 
 ## Architecture & Tech Stack
-- **Frontend & API**: Next.js (App Router, TypeScript strict), Tailwind CSS (`Source Sans 3` + `Noto Sans Devanagari`), 360 px mobile-first government-portal light theme.
+- **Frontend & API**: Next.js 16 (App Router, TypeScript strict), Tailwind CSS (`Noto Sans`, `Noto Sans Devanagari`, `Source Serif 4`, `IBM Plex Mono`), 360 px mobile-first warm civic theme with Phosphor icons and reduced-motion/low-data controls.
 - **Database & Auth**: Supabase Postgres (`core`, `clinical`, `pharmacy`, `ops` schemas with Row Level Security on every table), Supabase Auth (with mandatory TOTP MFA for `doctor` and `admin`), and private Storage (`patient-records`).
 - **Rate Limiting**: Upstash Redis (`@upstash/ratelimit`) with sliding-window buckets on auth, upload, QR resolve, AI, and admin routes.
 - **Server-Only AI Adapter**: `src/lib/ai/index.ts` configured via `LLM_PROVIDER`, `LLM_MODEL`, and `LLM_API_KEY` for vision OCR extraction, 7-day check-in summaries, and plain-language pharmacy forecast explanations.

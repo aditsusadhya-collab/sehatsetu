@@ -6,6 +6,9 @@ import {
   createUploadUrlSchema,
   selfRegisterRoleSchema,
 } from '@/lib/contracts';
+import { BRAND } from '@/lib/brand';
+import { getCopy } from '@/lib/i18n';
+import { GET as healthGet } from '@/app/api/v1/health/route';
 import { buildCspHeader } from '@/lib/csp';
 import { verifySameOrigin, apiError } from '@/lib/security';
 import { checkRateLimit, resetRateLimitMemoryForTests } from '@/lib/rate-limit';
@@ -291,5 +294,15 @@ describe('Phase 1 security hardening (CSP, uploads, password policy, production 
       resetRateLimitMemoryForTests();
       errSpy.mockRestore();
     }
+  });
+
+  it('uses centralized Sehaj Sev brand constant across i18n and health endpoint', async () => {
+    expect(BRAND.en).toBe('Sehaj Sev');
+    expect(BRAND.hi).toBe('सहज सेव');
+    expect(getCopy('en').brand).toBe('Sehaj Sev');
+    expect(getCopy('hi').brand).toBe('सहज सेव');
+    const healthRes = await healthGet();
+    const healthJson = await healthRes.json();
+    expect(healthJson.service).toBe('sehaj-sev');
   });
 });

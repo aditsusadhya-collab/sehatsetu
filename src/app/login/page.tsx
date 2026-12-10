@@ -4,6 +4,7 @@ import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { Language, UserRole } from '@/types/database';
+import { BRAND } from '@/lib/brand';
 import { getCopy } from '@/lib/i18n';
 import { Icon } from '@/components/Icon';
 import { PortalFooter } from '@/components/PortalFooter';
@@ -126,7 +127,7 @@ function LoginFormContent() {
           </form>
 
           <p className="mt-5 text-sm text-muted">
-            New to SehatSetu?{' '}
+            New to {BRAND.en}?{' '}
             <Link href="/register" className="font-medium text-primary underline hover:text-primary-dark">
               {t.nav.register}
             </Link>

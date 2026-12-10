@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { IBM_Plex_Mono, Noto_Sans, Noto_Sans_Devanagari, Source_Serif_4 } from 'next/font/google';
+import { BRAND } from '@/lib/brand';
 import { MotionProvider } from '@/components/motion/MotionProvider';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
 import './globals.css';
@@ -35,9 +36,8 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'SehatSetu — Rural Continuity of Care',
-  description:
-    'Continuity of care platform connecting rural patients, health workers, visiting doctors, and local pharmacies.',
+  title: `${BRAND.en} — Rural Continuity of Care`,
+  description: BRAND.description,
 };
 
 export default function RootLayout({

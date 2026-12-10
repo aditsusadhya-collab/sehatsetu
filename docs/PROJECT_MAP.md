@@ -1,4 +1,4 @@
-# SehatSetu — Project Map
+# Sehaj Sev — Project Map
 
 ## Tech Stack Versions (`package.json`)
 - **Framework**: `next` `^16.5.1` (Turbopack, App Router), `react` `^19.0.0`, `react-dom` `^19.0.0`

@@ -1,10 +1,11 @@
 import type { MetadataRoute } from 'next';
+import { BRAND } from '@/lib/brand';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'SehatSetu — Rural Continuity of Care',
-    short_name: 'SehatSetu',
-    description: 'Rural healthcare continuity platform connecting village clinics, doctors, and pharmacies.',
+    name: `${BRAND.en} — Rural Continuity of Care`,
+    short_name: BRAND.en,
+    description: BRAND.description,
     start_url: '/',
     display: 'standalone',
     background_color: '#FBF8F0',

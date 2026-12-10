@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sehatsetu-emergency-v2';
+const CACHE_NAME = 'sehajsev-emergency-v1';
 const OFFLINE_URLS = ['/emergency'];
 
 self.addEventListener('install', (event) => {
