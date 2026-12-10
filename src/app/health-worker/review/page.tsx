@@ -32,9 +32,7 @@ function ReviewQueueContent() {
   const [success, setSuccess] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const loadQueue = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchQueue = useCallback(async () => {
     try {
       const res = await fetch('/api/v1/extractions/pending?limit=25', { cache: 'no-store' });
       const json = await res.json();
@@ -42,6 +40,7 @@ function ReviewQueueContent() {
         setError(json?.message ?? 'Unable to load OCR review queue');
         return;
       }
+      setError(null);
       setItems((json.items ?? []) as PendingExtractionItem[]);
     } catch {
       setError('Network error loading review queue');
@@ -51,8 +50,20 @@ function ReviewQueueContent() {
   }, []);
 
   useEffect(() => {
-    loadQueue();
-  }, [loadQueue]);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchQueue();
+    });
+    return () => {
+      active = false;
+    };
+  }, [fetchQueue]);
+
+  async function loadQueue() {
+    setLoading(true);
+    setError(null);
+    await fetchQueue();
+  }
 
   async function handleDecision(item: PendingExtractionItem, decision: 'verified' | 'rejected') {
     setBusyId(item.extractionId);

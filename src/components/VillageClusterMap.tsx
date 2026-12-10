@@ -53,7 +53,13 @@ export function VillageClusterMap({ lang }: { lang: Language }) {
   }, []);
 
   useEffect(() => {
-    void fetchMap();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchMap();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchMap]);
 
   function retryMap() {

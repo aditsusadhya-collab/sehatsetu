@@ -28,19 +28,18 @@ function DoctorVisitsContent({ actor }: { actor: CurrentActor }) {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchData = useCallback(async () => {
     try {
       const [visRes, vilRes] = await Promise.all([
         fetch('/api/v1/doctor-visits?limit=30', { cache: 'no-store' }),
-        fetch('/api/v1/villages?limit=100', { cache: 'no-store' }),
+        fetch('/api/v1/villages?limit=25', { cache: 'no-store' }),
       ]);
       const [visJson, vilJson] = await Promise.all([visRes.json(), vilRes.json()]);
       if (!visRes.ok || !vilRes.ok) {
         setError(visJson?.message ?? 'Unable to load availability');
         return;
       }
+      setError(null);
       setVisits((visJson.items ?? []) as VisitRow[]);
       setVillages((vilJson.items ?? []) as VillageRow[]);
     } catch {
@@ -51,8 +50,20 @@ function DoctorVisitsContent({ actor }: { actor: CurrentActor }) {
   }, []);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchData();
+    });
+    return () => {
+      active = false;
+    };
+  }, [fetchData]);
+
+  async function loadData() {
+    setLoading(true);
+    setError(null);
+    await fetchData();
+  }
 
   const assignedVillages = villages.filter((v) => actor.villageIds.includes(v.id));
 

@@ -72,7 +72,13 @@ function PatientMedicinesContent() {
   }, []);
 
   useEffect(() => {
-    void fetchReminders();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchReminders();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchReminders]);
 
   function loadReminders() {

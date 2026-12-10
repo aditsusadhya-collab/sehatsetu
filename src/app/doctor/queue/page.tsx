@@ -32,9 +32,7 @@ function DoctorQueueContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadQueue = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchQueue = useCallback(async () => {
     try {
       const res = await fetch('/api/v1/doctor/queue?limit=30', { cache: 'no-store' });
       const json = await res.json();
@@ -42,6 +40,7 @@ function DoctorQueueContent() {
         setError(json?.message ?? 'Unable to load visit queue');
         return;
       }
+      setError(null);
       setItems((json.items ?? []) as QueueItem[]);
       setVisits((json.visits ?? []) as UpcomingVisit[]);
     } catch {
@@ -52,14 +51,26 @@ function DoctorQueueContent() {
   }, []);
 
   useEffect(() => {
-    loadQueue();
-  }, [loadQueue]);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchQueue();
+    });
+    return () => {
+      active = false;
+    };
+  }, [fetchQueue]);
+
+  async function loadQueue() {
+    setLoading(true);
+    setError(null);
+    await fetchQueue();
+  }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface p-5">
         <div>
-          <h1 className="text-xl font-semibold text-ink">Visit-Day Patient Queue</h1>
+          <h1 className="font-serif text-xl font-bold text-primary-dark">Visit-Day Patient Queue</h1>
           <p className="text-sm text-muted">
             Patients with urgent alerts or booked visits appear at the top.
           </p>

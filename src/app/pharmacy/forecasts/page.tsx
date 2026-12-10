@@ -40,9 +40,7 @@ function ForecastsContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadForecasts = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchForecasts = useCallback(async () => {
     try {
       const res = await fetch(`/api/v1/forecasts?buffer=${bufferPct}`, { cache: 'no-store' });
       const json = await res.json();
@@ -50,6 +48,7 @@ function ForecastsContent() {
         setError(json?.message ?? 'Unable to load 30-day forecast');
         return;
       }
+      setError(null);
       setItems((json.items ?? []) as ForecastItem[]);
       setVillageShares((json.villageShares ?? []) as VillageShare[]);
     } catch {
@@ -60,8 +59,14 @@ function ForecastsContent() {
   }, [bufferPct]);
 
   useEffect(() => {
-    loadForecasts();
-  }, [loadForecasts]);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchForecasts();
+    });
+    return () => {
+      active = false;
+    };
+  }, [fetchForecasts]);
 
   return (
     <div className="space-y-6">

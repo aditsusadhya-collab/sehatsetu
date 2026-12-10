@@ -113,9 +113,7 @@ function DoctorPatientWorkspace({ patientId }: { patientId: string }) {
   const [refNote, setRefNote] = useState('');
   const [savingRef, setSavingRef] = useState(false);
 
-  const loadWorkspace = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchWorkspace = useCallback(async () => {
     try {
       const [sumRes, medRes, thRes] = await Promise.all([
         fetch(`/api/v1/patients/${patientId}/summary`, { cache: 'no-store' }),
@@ -131,6 +129,7 @@ function DoctorPatientWorkspace({ patientId }: { patientId: string }) {
         setError(sumJson?.message ?? 'Unable to load patient summary');
         return;
       }
+      setError(null);
       setSummary(sumJson as PatientSummaryPayload);
       const medItems = (medJson.items ?? []) as MedicineOption[];
       setMedicines(medItems);
@@ -170,8 +169,20 @@ function DoctorPatientWorkspace({ patientId }: { patientId: string }) {
   }, [patientId, rxItems.length]);
 
   useEffect(() => {
-    loadWorkspace();
-  }, [loadWorkspace]);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchWorkspace();
+    });
+    return () => {
+      active = false;
+    };
+  }, [fetchWorkspace]);
+
+  async function loadWorkspace() {
+    setLoading(true);
+    setError(null);
+    await fetchWorkspace();
+  }
 
   const allergyWarnings = useMemo(() => {
     if (!summary) return [];
@@ -469,7 +480,10 @@ function DoctorPatientWorkspace({ patientId }: { patientId: string }) {
             {summary.sinceLastVisit15d.checkins.map((ci) => (
               <div key={ci.id} className="rounded border border-border bg-canvas p-3 text-sm">
                 <p className="font-medium text-ink">
-                  {ci.due_on} — {ci.summary ?? 'No AI summary (raw answers below)'}
+                  {ci.due_on} —{' '}
+                  {ci.summary
+                    ? `Machine-generated, reviewed by clinician: ${ci.summary}`
+                    : 'No machine summary (raw answers below)'}
                 </p>
                 <pre className="mt-1 overflow-auto text-xs text-muted whitespace-pre-wrap">
                   {JSON.stringify(ci.answers_json)}

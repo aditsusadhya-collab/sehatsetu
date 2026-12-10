@@ -19,9 +19,7 @@ function DoctorPatientsContent({ actor }: { actor: CurrentActor }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadPatients = useCallback(async (query = '') => {
-    setLoading(true);
-    setError(null);
+  const fetchPatients = useCallback(async (query = '') => {
     try {
       const res = await fetch(
         `/api/v1/patients?limit=50&search=${encodeURIComponent(query)}`,
@@ -32,6 +30,7 @@ function DoctorPatientsContent({ actor }: { actor: CurrentActor }) {
         setError(json?.message ?? 'Unable to load patients');
         return;
       }
+      setError(null);
       setPatients((json.items ?? []) as PatientRow[]);
     } catch {
       setError('Network error loading patients');
@@ -41,14 +40,26 @@ function DoctorPatientsContent({ actor }: { actor: CurrentActor }) {
   }, []);
 
   useEffect(() => {
-    loadPatients();
-  }, [loadPatients]);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchPatients();
+    });
+    return () => {
+      active = false;
+    };
+  }, [fetchPatients]);
+
+  async function loadPatients(query = '') {
+    setLoading(true);
+    setError(null);
+    await fetchPatients(query);
+  }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-surface p-5">
         <div>
-          <h1 className="text-xl font-semibold text-ink">Doctor Portal — {actor.fullName}</h1>
+          <h1 className="font-serif text-xl font-bold text-primary-dark">Doctor Portal — {actor.fullName}</h1>
           <p className="text-sm text-muted">
             Assigned villages: {actor.villageIds.length}. Open a patient by QR or search below.
           </p>

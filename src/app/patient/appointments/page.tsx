@@ -66,7 +66,13 @@ function PatientAppointmentsContent() {
   }, []);
 
   useEffect(() => {
-    void fetchAll();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchAll();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchAll]);
 
   function loadAll() {

@@ -19,9 +19,7 @@ function DeliveriesContent() {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const loadDeliveries = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchDeliveries = useCallback(async () => {
     try {
       const res = await fetch('/api/v1/delivery-requests?limit=30', { cache: 'no-store' });
       const json = await res.json();
@@ -29,6 +27,7 @@ function DeliveriesContent() {
         setError(json?.message ?? 'Unable to load delivery requests');
         return;
       }
+      setError(null);
       setItems((json.items ?? []) as DeliveryItem[]);
     } catch {
       setError('Network error loading deliveries');
@@ -38,8 +37,20 @@ function DeliveriesContent() {
   }, []);
 
   useEffect(() => {
-    loadDeliveries();
-  }, [loadDeliveries]);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchDeliveries();
+    });
+    return () => {
+      active = false;
+    };
+  }, [fetchDeliveries]);
+
+  async function loadDeliveries() {
+    setLoading(true);
+    setError(null);
+    await fetchDeliveries();
+  }
 
   async function updateStatus(id: string, status: DeliveryItem['status']) {
     setBusyId(id);

@@ -49,7 +49,13 @@ export function AlertsQueueView({
   }, [filterOpenOnly]);
 
   useEffect(() => {
-    void fetchAlerts();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchAlerts();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchAlerts]);
 
   function refreshAlerts() {

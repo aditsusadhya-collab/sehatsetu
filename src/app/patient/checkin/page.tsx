@@ -42,7 +42,13 @@ function PatientCheckinContent() {
   }, []);
 
   useEffect(() => {
-    void fetchHistory();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchHistory();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchHistory]);
 
   function loadHistory() {

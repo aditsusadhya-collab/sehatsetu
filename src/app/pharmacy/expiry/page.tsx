@@ -21,9 +21,7 @@ function ExpiryContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadExpiring = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchExpiring = useCallback(async () => {
     try {
       const res = await fetch(`/api/v1/expiring?days=${days}`, { cache: 'no-store' });
       const json = await res.json();
@@ -31,6 +29,7 @@ function ExpiryContent() {
         setError(json?.message ?? 'Unable to load expiring stock');
         return;
       }
+      setError(null);
       setItems((json.items ?? []) as ExpiringItem[]);
     } catch {
       setError('Network error loading expiring stock');
@@ -40,8 +39,14 @@ function ExpiryContent() {
   }, [days]);
 
   useEffect(() => {
-    loadExpiring();
-  }, [loadExpiring]);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchExpiring();
+    });
+    return () => {
+      active = false;
+    };
+  }, [fetchExpiring]);
 
   return (
     <div className="space-y-4">

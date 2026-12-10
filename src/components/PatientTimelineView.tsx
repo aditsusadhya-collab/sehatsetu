@@ -87,7 +87,13 @@ export function PatientTimelineView({
   }, [patientId]);
 
   useEffect(() => {
-    void fetchTimeline();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchTimeline();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchTimeline]);
 
   function refreshTimeline() {

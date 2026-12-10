@@ -38,7 +38,13 @@ function PatientQrContent() {
   }, []);
 
   useEffect(() => {
-    void fetchPatient();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchPatient();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchPatient]);
 
   async function issueOrRotateQr() {

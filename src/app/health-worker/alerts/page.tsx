@@ -20,23 +20,29 @@ function HealthWorkerAlertsContent() {
   const [vitalMsg, setVitalMsg] = useState<string | null>(null);
   const [vitalErr, setVitalErr] = useState<string | null>(null);
 
-  const loadPatients = useCallback(async () => {
+  const fetchPatients = useCallback(async () => {
     try {
       const res = await fetch('/api/v1/patients?limit=50', { cache: 'no-store' });
       const json = await res.json();
       if (res.ok) {
         const items = (json.items ?? []) as PatientOption[];
         setPatients(items);
-        if (items.length > 0 && !patientId) setPatientId(items[0]!.id);
+        if (items.length > 0) setPatientId((prev) => prev || items[0]!.id);
       }
     } catch {
       // ignore
     }
-  }, [patientId]);
+  }, []);
 
   useEffect(() => {
-    loadPatients();
-  }, [loadPatients]);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchPatients();
+    });
+    return () => {
+      active = false;
+    };
+  }, [fetchPatients]);
 
   async function submitVital(e: React.FormEvent) {
     e.preventDefault();

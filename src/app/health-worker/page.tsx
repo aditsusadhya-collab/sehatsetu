@@ -44,19 +44,18 @@ function HealthWorkerContent({ actor }: { actor: CurrentActor }) {
     null
   );
 
-  const loadPatients = useCallback(async (query = '') => {
-    setLoading(true);
-    setError(null);
+  const fetchPatients = useCallback(async (query = '') => {
     try {
       const [pRes, vRes] = await Promise.all([
         fetch(`/api/v1/patients?limit=50&search=${encodeURIComponent(query)}`, { cache: 'no-store' }),
-        fetch('/api/v1/villages?limit=100', { cache: 'no-store' }),
+        fetch('/api/v1/villages?limit=25', { cache: 'no-store' }),
       ]);
       const [pJson, vJson] = await Promise.all([pRes.json(), vRes.json()]);
       if (!pRes.ok || !vRes.ok) {
         setError(pJson?.message ?? 'Unable to load village patients');
         return;
       }
+      setError(null);
       setPatients((pJson.items ?? []) as PatientRow[]);
       setVillages((vJson.items ?? []) as VillageRow[]);
     } catch {
@@ -67,8 +66,20 @@ function HealthWorkerContent({ actor }: { actor: CurrentActor }) {
   }, []);
 
   useEffect(() => {
-    loadPatients();
-  }, [loadPatients]);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchPatients();
+    });
+    return () => {
+      active = false;
+    };
+  }, [fetchPatients]);
+
+  async function loadPatients(query = '') {
+    setLoading(true);
+    setError(null);
+    await fetchPatients(query);
+  }
 
   const assignedVillages = villages.filter((v) => actor.villageIds.includes(v.id));
 

@@ -58,12 +58,10 @@ function AdminDashboardContent() {
   const [savingUserId, setSavingUserId] = useState<string | null>(null);
   const [selectedVillages, setSelectedVillages] = useState<Record<string, string[]>>({});
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchData = useCallback(async () => {
     try {
       const [villagesRes, staffRes, auditRes, jobsRes] = await Promise.all([
-        fetch('/api/v1/villages?limit=100', { cache: 'no-store' }),
+        fetch('/api/v1/villages?limit=25', { cache: 'no-store' }),
         fetch('/api/v1/admin/staff?limit=50', { cache: 'no-store' }),
         fetch('/api/v1/audit-log?limit=50', { cache: 'no-store' }),
         fetch('/api/v1/jobs/failed?limit=50', { cache: 'no-store' }),
@@ -82,6 +80,7 @@ function AdminDashboardContent() {
       ]);
 
       const staffItems = (staffJson.items ?? []) as StaffRow[];
+      setError(null);
       setVillages((villagesJson.items ?? []) as VillageRow[]);
       setStaff(staffItems);
       setAuditLogs((auditJson.items ?? []) as AuditRow[]);
@@ -100,8 +99,20 @@ function AdminDashboardContent() {
   }, []);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchData();
+    });
+    return () => {
+      active = false;
+    };
+  }, [fetchData]);
+
+  async function loadData() {
+    setLoading(true);
+    setError(null);
+    await fetchData();
+  }
 
   function toggleVillage(userId: string, villageId: string) {
     setSelectedVillages((prev) => {
@@ -275,7 +286,7 @@ function AdminDashboardContent() {
                     type="button"
                     disabled={savingUserId === member.userId}
                     onClick={() => updateStaffStatus(member.userId, 'active')}
-                    className="min-h-11 rounded-md bg-primary px-4 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                    className="min-h-11 rounded bg-primary px-4 text-sm font-medium text-white hover:bg-primary-dark disabled:opacity-60"
                   >
                     {savingUserId === member.userId ? 'Saving...' : 'Approve & Save Villages'}
                   </button>

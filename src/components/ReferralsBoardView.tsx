@@ -84,7 +84,13 @@ export function ReferralsBoardView({
   }, [tasksOnly]);
 
   useEffect(() => {
-    void fetchReferrals();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchReferrals();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchReferrals]);
 
   function refreshReferrals() {

@@ -57,7 +57,13 @@ function PatientHomeContent({ actor }: { actor: CurrentActor }) {
   }, []);
 
   useEffect(() => {
-    void fetchProfile();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchProfile();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchProfile]);
 
   return (

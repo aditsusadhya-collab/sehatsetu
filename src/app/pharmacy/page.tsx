@@ -53,9 +53,7 @@ function PharmacyInventoryContent() {
   const [dispenseQty, setDispenseQty] = useState<Record<string, string>>({});
   const [dispensingId, setDispensingId] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchData = useCallback(async () => {
     try {
       const [bRes, mRes] = await Promise.all([
         fetch('/api/v1/batches?limit=50', { cache: 'no-store' }),
@@ -68,21 +66,34 @@ function PharmacyInventoryContent() {
       }
       const phs = (bJson.pharmacies ?? []) as PharmacyOption[];
       const meds = (mJson.items ?? []) as MedicineOption[];
+      setError(null);
       setPharmacies(phs);
       setMedicines(meds);
       setBatches((bJson.items ?? []) as BatchItem[]);
-      if (phs.length > 0 && !pharmacyId) setPharmacyId(phs[0]!.id);
-      if (meds.length > 0 && !medicineId) setMedicineId(meds[0]!.id);
+      if (phs.length > 0) setPharmacyId((prev) => prev || phs[0]!.id);
+      if (meds.length > 0) setMedicineId((prev) => prev || meds[0]!.id);
     } catch {
       setError('Network error loading pharmacy inventory');
     } finally {
       setLoading(false);
     }
-  }, [pharmacyId, medicineId]);
+  }, []);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchData();
+    });
+    return () => {
+      active = false;
+    };
+  }, [fetchData]);
+
+  async function loadData() {
+    setLoading(true);
+    setError(null);
+    await fetchData();
+  }
 
   async function handleReceiveBatch(e: React.FormEvent) {
     e.preventDefault();

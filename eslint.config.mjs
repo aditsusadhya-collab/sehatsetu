@@ -5,12 +5,6 @@ import nextTs from 'eslint-config-next/typescript';
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  {
-    rules: {
-      // Deferred to Phase 4 UI data-fetching refactor across portal pages
-      'react-hooks/set-state-in-effect': 'warn',
-    },
-  },
   globalIgnores([
     '.next/**',
     '.next-e2e/**',

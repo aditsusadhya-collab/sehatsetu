@@ -69,7 +69,13 @@ function RegisterFormContent() {
   }, []);
 
   useEffect(() => {
-    void fetchVillages();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchVillages();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchVillages]);
 
   function retryLoadVillages() {

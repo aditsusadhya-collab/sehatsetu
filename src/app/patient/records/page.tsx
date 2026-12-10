@@ -43,7 +43,13 @@ function PatientRecordsUploadContent() {
   }, []);
 
   useEffect(() => {
-    void fetchState();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchState();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchState]);
 
   function loadState() {

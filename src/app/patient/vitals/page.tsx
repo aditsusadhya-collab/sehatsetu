@@ -51,7 +51,13 @@ function PatientVitalsContent() {
   }, []);
 
   useEffect(() => {
-    void fetchData();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchData();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchData]);
 
   function loadData() {

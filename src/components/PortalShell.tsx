@@ -95,7 +95,13 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
   }, [router]);
 
   useEffect(() => {
-    void fetchActor();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchActor();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchActor]);
 
   function retryLoadActor() {

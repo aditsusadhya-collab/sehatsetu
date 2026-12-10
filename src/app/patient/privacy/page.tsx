@@ -56,7 +56,13 @@ function PatientPrivacyContent() {
   }, []);
 
   useEffect(() => {
-    void fetchConsents();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchConsents();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchConsents]);
 
   function loadConsents() {
