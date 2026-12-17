@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { PortalShell } from '@/components/PortalShell';
 import { StatusBadge } from '@/components/StatusBadge';
+import { getOfflineSubmitErrorMessage, isDeviceOffline } from '@/lib/i18n';
 import { URGENT_SYMPTOMS } from '@/lib/clinical/alerts';
 
 interface CheckinHistoryItem {
@@ -69,6 +70,16 @@ function PatientCheckinContent() {
     setSuccess(null);
     setUrgentBanner(null);
 
+    if (isDeviceOffline()) {
+      setError(
+        getOfflineSubmitErrorMessage(
+          'If you have chest pain, breathlessness, weakness, confusion, or fainting, call 108 / 112 now.'
+        )
+      );
+      setSubmitting(false);
+      return;
+    }
+
     const sideEffects = sideEffectsText
       .split(',')
       .map((s) => s.trim())
@@ -109,7 +120,11 @@ function PatientCheckinContent() {
       setAlertFollowup('');
       await loadHistory();
     } catch {
-      setError('Network unavailable. If you have chest pain, breathlessness, weakness, confusion, or fainting, call 108 / 112 now.');
+      setError(
+        getOfflineSubmitErrorMessage(
+          'If you have chest pain, breathlessness, weakness, confusion, or fainting, call 108 / 112 now.'
+        )
+      );
     } finally {
       setSubmitting(false);
     }

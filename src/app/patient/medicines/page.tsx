@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { PortalShell } from '@/components/PortalShell';
 import { StatusBadge } from '@/components/StatusBadge';
+import { getOfflineSubmitErrorMessage, isDeviceOffline } from '@/lib/i18n';
 
 interface ReminderItem {
   doseLogId: string;
@@ -90,6 +91,11 @@ function PatientMedicinesContent() {
   async function markDose(doseLogId: string, status: 'taken' | 'skipped' | 'missed') {
     setBusyId(doseLogId);
     setError(null);
+    if (isDeviceOffline()) {
+      setError(getOfflineSubmitErrorMessage());
+      setBusyId(null);
+      return;
+    }
     try {
       const res = await fetch('/api/v1/dose-logs', {
         method: 'POST',
@@ -108,7 +114,7 @@ function PatientMedicinesContent() {
         prev.map((item) => (item.doseLogId === doseLogId ? { ...item, status } : item))
       );
     } catch {
-      setError('Network error updating dose');
+      setError(getOfflineSubmitErrorMessage());
     } finally {
       setBusyId(null);
     }
@@ -118,6 +124,11 @@ function PatientMedicinesContent() {
     setBusyId(prescriptionId);
     setError(null);
     setSuccess(null);
+    if (isDeviceOffline()) {
+      setError(getOfflineSubmitErrorMessage());
+      setBusyId(null);
+      return;
+    }
     try {
       const res = await fetch('/api/v1/delivery-requests', {
         method: 'POST',
@@ -135,7 +146,7 @@ function PatientMedicinesContent() {
       setSuccess('Medicine delivery requested from your local village pharmacy.');
       await loadReminders();
     } catch {
-      setError('Network error requesting delivery');
+      setError(getOfflineSubmitErrorMessage());
     } finally {
       setBusyId(null);
     }

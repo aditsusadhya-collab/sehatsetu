@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { PortalShell } from '@/components/PortalShell';
 import { StatusBadge } from '@/components/StatusBadge';
+import { getOfflineSubmitErrorMessage, isDeviceOffline } from '@/lib/i18n';
 import { RECORDED_ONLY_VITAL_NOTE, type VitalType } from '@/lib/clinical/alerts';
 
 interface VitalRow {
@@ -76,6 +77,16 @@ function PatientVitalsContent() {
     setSuccess(null);
     setUrgentBanner(null);
 
+    if (isDeviceOffline()) {
+      setError(
+        getOfflineSubmitErrorMessage(
+          'Call 108 or 112 immediately if you have urgent symptoms or high readings.'
+        )
+      );
+      setSubmitting(false);
+      return;
+    }
+
     const unit =
       vitalType === 'bp'
         ? 'mmHg'
@@ -126,7 +137,11 @@ function PatientVitalsContent() {
       setValue('');
       await loadData();
     } catch {
-      setError('Network is down — could not send reading. Call 108 or 112 immediately if you have urgent symptoms or high readings.');
+      setError(
+        getOfflineSubmitErrorMessage(
+          'Call 108 or 112 immediately if you have urgent symptoms or high readings.'
+        )
+      );
     } finally {
       setSubmitting(false);
     }
@@ -134,7 +149,7 @@ function PatientVitalsContent() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      {/* Always-visible emergency banner even when offline */}
+      {/* Always-visible emergency banner; /emergency helpline numbers work offline */}
       <div className="rounded-lg border border-status-urgent/40 bg-status-urgent-bg p-4">
         <p className="font-semibold text-status-urgent">
           Emergency? Call <a href="tel:108" className="underline">108</a> or{' '}

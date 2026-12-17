@@ -2,9 +2,9 @@
 
 All demo records are fictional.
 
-## 0:00 – 0:30 | The Rural Care Problem & Offline-First Landing
+## 0:00 – 0:30 | The Rural Care Problem & Emergency Helplines
 1. Open `/` at 360 px or desktop:
-   - Show the **English / हिंदी** toggle and always-visible **108 / 112 Emergency** bar (open `/emergency` and mention offline Service Worker caching).
+   - Show the **English / हिंदी** toggle and always-visible **108 / 112 Emergency** bar (open `/emergency` and state honestly: **Emergency numbers work offline** via `/sw.js`; vitals, check-ins, and dose logs require internet connectivity).
    - Click sectors on the **6-Village Schematic Cluster Map** (`Sector 1 – Kishanpur` through `Sector 6 – Rampur`) showing scheduled 15-day doctor visits and pharmacy coverage without satellite tiles.
 
 ## 0:30 – 1:10 | Consent-Gated Records, QR & Vision OCR (Phase 2)

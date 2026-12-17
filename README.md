@@ -11,6 +11,7 @@ Sehat Safe bridges the 15-day gap between visiting doctors in rural clinics by c
 - **Clinical Allergy Screening**: `src/lib/clinical/allergy-classes.ts` and `src/lib/clinical/allergy-check.ts` provide class-aware warnings for Penicillins, Macrolides, NSAIDs (excluding paracetamol), and Sulfonamide antibiotics (excluding non-antibiotic sulfonamides such as glimepiride) — basic check, demo scope — does not replace clinical judgement.
 - **Deterministic Vital Rules (`docs/ALERT_RULES.md`)**: `src/lib/clinical/alerts.ts` evaluates `bp`, `blood_glucose`, `spo2`, and `temperature` (°C/°F normalized) with watch + urgent demo-default bands (pending clinician review); `heart_rate` and `weight` are explicitly marked `"Recorded only, no alert rule"`.
 - **Validation & Testing**: Shared Zod contracts (`src/lib/contracts.ts`), Vitest unit + integration + live Postgres RLS tests, and Playwright E2E tests.
+- **Offline Scope**: Emergency numbers work offline (`/emergency` cached via `/sw.js`). Vitals, check-ins, and dose logs require an online connection and display `"No connection. Your entry was not saved. Try again when you are online."` when disconnected.
 
 ## Setup & Deployment
 

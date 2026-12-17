@@ -62,7 +62,7 @@
 - [ ] `GET https://<domain>/api/v1/health` returns `200 { status: "ok" }`.
 - [ ] `GET https://<domain>/api/v1/health/ready` returns `200 { status: "ready", checks: { db: "ok", redis: "ok" } }`.
 - [ ] `GET https://<domain>/patient` unauthenticated returns `307` redirect to `/login?next=%2Fpatient`.
-- [ ] `GET https://<domain>/emergency` loads offline-ready helplines (`108`, `112`) and registers `/sw.js`.
+- [ ] `GET https://<domain>/emergency` loads emergency helplines (`108`, `112`) and registers `/sw.js` (Emergency numbers work offline).
 - [ ] `GET https://<domain>/api/v1/jobs/process` without Bearer returns `401`; with Bearer returns `200`.
 - [ ] Verify response headers include strict per-request nonce `Content-Security-Policy` without `'unsafe-eval'` or script `'unsafe-inline'`.
 

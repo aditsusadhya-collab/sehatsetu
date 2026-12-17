@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   registerSchema,
@@ -7,7 +9,12 @@ import {
   selfRegisterRoleSchema,
 } from '@/lib/contracts';
 import { BRAND } from '@/lib/brand';
-import { getCopy } from '@/lib/i18n';
+import {
+  getCopy,
+  getOfflineSubmitErrorMessage,
+  isDeviceOffline,
+  OFFLINE_NOT_SAVED_MESSAGE,
+} from '@/lib/i18n';
 import { GET as healthGet } from '@/app/api/v1/health/route';
 import { buildCspHeader } from '@/lib/csp';
 import { verifySameOrigin, apiError } from '@/lib/security';
@@ -304,5 +311,61 @@ describe('Phase 1 security hardening (CSP, uploads, password policy, production 
     const healthRes = await healthGet();
     const healthJson = await healthRes.json();
     expect(healthJson.service).toBe('sehat-safe');
+  });
+
+  it('returns explicit non-queued message when offline submission fails (T9)', () => {
+    expect(isDeviceOffline(false)).toBe(true);
+    expect(isDeviceOffline(true)).toBe(false);
+    expect(OFFLINE_NOT_SAVED_MESSAGE).toBe(
+      'No connection. Your entry was not saved. Try again when you are online.'
+    );
+    const vitalsErr = getOfflineSubmitErrorMessage('Call 108 or 112 immediately.');
+    expect(vitalsErr).toContain(OFFLINE_NOT_SAVED_MESSAGE);
+    expect(vitalsErr.toLowerCase()).not.toContain('queued');
+
+    for (const relPath of [
+      'src/app/patient/vitals/page.tsx',
+      'src/app/patient/checkin/page.tsx',
+      'src/app/patient/medicines/page.tsx',
+    ]) {
+      const src = readFileSync(join(process.cwd(), relPath), 'utf8');
+      expect(src).toContain('getOfflineSubmitErrorMessage');
+      expect(src).toContain('isDeviceOffline');
+    }
+  });
+
+  it('has no remaining offline-first or works-without-internet overclaims in code or user docs (T9)', () => {
+    function collectFiles(dir: string): string[] {
+      const out: string[] = [];
+      for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry);
+        if (statSync(full).isDirectory()) {
+          out.push(...collectFiles(full));
+        } else if (/\.(ts|tsx|js|md)$/i.test(entry)) {
+          out.push(full);
+        }
+      }
+      return out;
+    }
+
+    const targets = [
+      ...collectFiles(join(process.cwd(), 'src')),
+      ...collectFiles(join(process.cwd(), 'public')),
+      join(process.cwd(), 'README.md'),
+      join(process.cwd(), 'docs', 'DEMO_SCRIPT.md'),
+      join(process.cwd(), 'docs', 'DEPLOY.md'),
+      join(process.cwd(), 'docs', 'PITCH_FACTS.md'),
+    ];
+
+    for (const file of targets) {
+      const content = readFileSync(file, 'utf8');
+      expect(content, `Unexpected "offline-first" claim in ${file}`).not.toMatch(/offline[- ]first/i);
+      expect(content, `Unexpected "works without internet" claim in ${file}`).not.toMatch(
+        /works?\s+without\s+internet/i
+      );
+    }
+
+    const pitchFacts = readFileSync(join(process.cwd(), 'docs', 'PITCH_FACTS.md'), 'utf8');
+    expect(pitchFacts).toContain('Offline queue for vitals and check-ins is the next build');
   });
 });

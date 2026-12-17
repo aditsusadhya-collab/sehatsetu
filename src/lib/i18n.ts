@@ -19,7 +19,7 @@ export const copy = {
         `A doctor visits once every 15 days. ${BRAND.en} keeps patient records, medicine reminders, urgent vital alerts, referrals, and village pharmacy stock connected all month.`,
       getStarted: 'Create Account',
       signIn: 'Sign In to Portal',
-      emergencyCta: 'View Emergency Numbers (Works Offline)',
+      emergencyCta: 'Emergency numbers work offline (108 / 112)',
       rolesTitle: `Who uses ${BRAND.en}`,
       roles: [
         {
@@ -61,7 +61,7 @@ export const copy = {
     },
     emergency: {
       title: 'Emergency Helplines',
-      subtitle: 'Available anytime — saved on your device even if the network is down.',
+      subtitle: 'Emergency numbers work offline — /emergency stays cached on your device.',
       numbers: [
         { number: '108', label: 'Emergency Ambulance (Free 24x7)' },
         { number: '112', label: 'National Emergency Helpline' },
@@ -118,7 +118,7 @@ export const copy = {
         `डॉक्टर हर 15 दिन में एक बार आते हैं। ${BRAND.hi} पूरे महीने मरीज के रिकॉर्ड, दवा रिमाइंडर, जरूरी अलर्ट, रेफरल और गाँव की फार्मेसी स्टॉक को जोड़े रखता है।`,
       getStarted: 'खाता बनाएँ',
       signIn: 'पोर्टल में साइन इन करें',
-      emergencyCta: 'आपातकालीन नंबर देखें (ऑफलाइन भी उपलब्ध)',
+      emergencyCta: 'आपातकालीन नंबर ऑफलाइन काम करते हैं (108 / 112)',
       rolesTitle: `${BRAND.hi} का उपयोग कौन करता है`,
       roles: [
         {
@@ -160,7 +160,7 @@ export const copy = {
     },
     emergency: {
       title: 'आपातकालीन हेल्पलाइन नंबर',
-      subtitle: 'हमेशा उपलब्ध — नेटवर्क न होने पर भी दिखाई देंगे।',
+      subtitle: 'आपातकालीन नंबर ऑफलाइन काम करते हैं — /emergency आपके डिवाइस पर कैश रहता है।',
       numbers: [
         { number: '108', label: 'आपातकालीन एम्बुलेंस (निःशुल्क 24x7)' },
         { number: '112', label: 'राष्ट्रीय आपातकालीन सेवा' },
@@ -201,6 +201,20 @@ export const copy = {
     },
   },
 } as const;
+
+export const OFFLINE_NOT_SAVED_MESSAGE =
+  'No connection. Your entry was not saved. Try again when you are online.';
+
+export const OFFLINE_NOT_SAVED_MESSAGE_HI =
+  'इंटरनेट कनेक्शन नहीं है। आपकी जानकारी सहेजी नहीं गई। ऑनलाइन होने पर फिर प्रयास करें।';
+
+export function isDeviceOffline(onlineFlag: boolean | undefined = typeof navigator !== 'undefined' ? navigator.onLine : true): boolean {
+  return onlineFlag === false;
+}
+
+export function getOfflineSubmitErrorMessage(urgentSuffix?: string): string {
+  return urgentSuffix ? `${OFFLINE_NOT_SAVED_MESSAGE} ${urgentSuffix}` : OFFLINE_NOT_SAVED_MESSAGE;
+}
 
 export function getCopy(lang: Language) {
   return copy[lang];

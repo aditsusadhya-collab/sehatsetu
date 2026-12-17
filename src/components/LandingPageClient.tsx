@@ -25,12 +25,12 @@ export function LandingPageClient({ escalationMinutes }: { escalationMinutes: nu
     lang === 'hi'
       ? [
           'हर 15 दिन गाँव में डॉक्टर परामर्श शिविर सक्रिय',
-          'आपातकाल के लिए 108 (एम्बुलेंस) या 112 पर कॉल करें (ऑफलाइन उपलब्ध)',
+          'आपातकाल के लिए 108 (एम्बुलेंस) या 112 पर कॉल करें — आपातकालीन नंबर ऑफलाइन काम करते हैं',
           'केवल डेमो डेटा — काल्पनिक ग्रामीण क्लिनिक रिकॉर्ड',
         ]
       : [
           '15-day visiting doctor network active across 6 Demo Region sectors',
-          'Emergency? Dial 108 or 112 anytime (helplines cached offline)',
+          'Emergency? Dial 108 or 112 anytime — emergency numbers work offline',
           'Demo data — fictional village records for rural care demonstration',
         ];
 

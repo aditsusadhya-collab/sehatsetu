@@ -84,8 +84,8 @@ export function VillageClusterMap({ lang }: { lang: Language }) {
           </h2>
           <p className="text-sm text-muted">
             {lang === 'hi'
-              ? 'ऑफ़लाइन-सुरक्षित डेमो सेक्टर नक्शा (सैटेलाइट डेटा के बिना) — हर 15 दिन डॉक्टर दौरा और फार्मेसी कवरेज देखने के लिए सेक्टर चुनें।'
-              : 'Offline-safe hardcoded schematic grid (no external satellite tiles) — select a sector to view its 15-day doctor camp and pharmacy status.'}
+              ? 'स्थिर डेमो सेक्टर नक्शा (बिना बाहरी सैटेलाइट टाइल) — हर 15 दिन डॉक्टर दौरा और फार्मेसी कवरेज देखने के लिए सेक्टर चुनें।'
+              : 'Static schematic grid (no external satellite tiles) — select a sector to view its 15-day doctor camp and pharmacy status.'}
           </p>
         </div>
         <StatusBadge
