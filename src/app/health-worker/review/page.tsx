@@ -25,8 +25,20 @@ interface PendingExtractionItem {
   createdAt: string;
 }
 
+interface FailedDocumentItem {
+  documentId: string;
+  patientId: string | null;
+  patientName: string;
+  fileName: string;
+  mime: string;
+  signedViewUrl: string | null;
+  failureReason: string;
+  createdAt: string;
+}
+
 function ReviewQueueContent() {
   const [items, setItems] = useState<PendingExtractionItem[]>([]);
+  const [failedItems, setFailedItems] = useState<FailedDocumentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -42,6 +54,7 @@ function ReviewQueueContent() {
       }
       setError(null);
       setItems((json.items ?? []) as PendingExtractionItem[]);
+      setFailedItems((json.failedDocuments ?? []) as FailedDocumentItem[]);
     } catch {
       setError('Network error loading review queue');
     } finally {
@@ -142,12 +155,51 @@ function ReviewQueueContent() {
         <div className="rounded-lg border border-border bg-surface p-6 text-base text-muted">
           Loading unverified records...
         </div>
-      ) : items.length === 0 ? (
+      ) : items.length === 0 && failedItems.length === 0 ? (
         <div className="rounded-lg border border-border bg-surface p-6 text-base text-muted">
           No unverified OCR extractions waiting in your villages.
         </div>
       ) : (
-        items.map((item) => (
+        <div className="space-y-6">
+          {failedItems.length > 0 && (
+            <div className="space-y-3">
+              <h2 className="text-lg font-semibold text-status-urgent">
+                Failed OCR Extractions
+              </h2>
+              {failedItems.map((fd) => (
+                <div
+                  key={fd.documentId}
+                  className="rounded-lg border border-status-urgent/40 bg-surface p-5 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-base font-medium text-ink">{fd.patientName}</h3>
+                      <p className="text-sm text-muted">
+                        File: {fd.fileName} ({fd.mime})
+                      </p>
+                    </div>
+                    <StatusBadge tone="urgent" label="Failed" />
+                  </div>
+                  <div className="rounded-md border border-status-urgent/30 bg-status-urgent-bg p-3 text-sm text-status-urgent">
+                    <p className="font-medium">{fd.failureReason}</p>
+                    <p className="mt-1">Upload a photo, or try again with a different file.</p>
+                  </div>
+                  {fd.signedViewUrl && (
+                    <a
+                      href={fd.signedViewUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-11 items-center rounded-md border border-border bg-canvas px-4 text-sm text-ink"
+                    >
+                      Open Original File
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {items.map((item) => (
           <div key={item.extractionId} className="rounded-lg border border-border bg-surface p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -237,6 +289,8 @@ function ReviewQueueContent() {
             </div>
           </div>
         ))
+        }
+        </div>
       )}
     </div>
   );

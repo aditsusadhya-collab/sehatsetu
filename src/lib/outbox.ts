@@ -85,7 +85,12 @@ export async function processOutboxBatch(
       summary.succeeded += 1;
     } catch (err) {
       const nextAttempts = job.attempts + 1;
-      const isDead = nextAttempts >= MAX_OUTBOX_ATTEMPTS;
+      const isNonRetryable =
+        typeof err === 'object' &&
+        err !== null &&
+        'nonRetryable' in err &&
+        Boolean((err as { nonRetryable?: boolean }).nonRetryable);
+      const isDead = isNonRetryable || nextAttempts >= MAX_OUTBOX_ATTEMPTS;
       const backoffSeconds = Math.min(3600, Math.pow(2, nextAttempts) * 15);
       const nextRunAfter = new Date(Date.now() + backoffSeconds * 1000).toISOString();
       const errMessage = err instanceof Error ? err.message.slice(0, 300) : 'Outbox processing error';
@@ -185,10 +190,25 @@ async function handleOcrExtractJob(payload: {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const detectedMime = detectMimeFromBytes(bytes);
   if (!detectedMime) {
+    await admin
+      .schema('clinical')
+      .from('documents')
+      .update({ status: 'failed' })
+      .eq('id', doc.id);
     throw new Error('Unsupported or corrupted file signature');
   }
 
-  const extracted = await extractDocumentWithVision({ bytes, mime: detectedMime });
+  let extracted: Awaited<ReturnType<typeof extractDocumentWithVision>>;
+  try {
+    extracted = await extractDocumentWithVision({ bytes, mime: detectedMime });
+  } catch (err) {
+    await admin
+      .schema('clinical')
+      .from('documents')
+      .update({ status: 'failed' })
+      .eq('id', doc.id);
+    throw err;
+  }
 
   const { error: insertErr } = await admin
     .schema('clinical')
@@ -203,6 +223,11 @@ async function handleOcrExtractJob(payload: {
     });
 
   if (insertErr) {
+    await admin
+      .schema('clinical')
+      .from('documents')
+      .update({ status: 'failed' })
+      .eq('id', doc.id);
     throw new Error('Failed to store OCR extraction');
   }
 

@@ -7,7 +7,7 @@ Baseline: `docs/FINALS_BASELINE.md`
 | --- | --- | --- | --- | --- | --- |
 | Phase 1 | T1 escalation sends nothing | P0 | DONE | fix(T1) (`c37e4ce`) | Added `src/lib/notify/` (`telegram`, `whatsapp_cloud`, `stub`), outbox triggers, UI delivery status, `docs/NOTIFICATIONS.md`, and `npm run notify:test`. Unit tests (8 files, 41 tests) and live `telegram` `npm run notify:test` (`externalId: 11`) passed. |
 | Phase 2 | T2 cron daily | P0 | DONE | fix(T2) | Added `ALERT_ESCALATION_MINUTES` (1–60, default 15), `scheduleAlertEscalationJob` + immediate outbox run on vitals/check-ins, `.github/workflows/outbox-cron.yml` (`*/5 * * * *`), `docs/DEPLOY.md` (`cron-job.org` primary, Vercel Hobby limits), and `"min target"` / `"मि. लक्ष्य"` landing counter driven by server constant. Unit tests (8 files, 41 tests) passed; live Supabase 2-min cron end-to-end wait UNVERIFIED offline. |
-| Phase 3 | T3 OpenAI PDF OCR | P0 | TODO | | |
+| Phase 3 | T3 OpenAI PDF OCR | P0 | DONE | fix(T3) | Mode A: added `PROVIDER_CAPABILITIES` (`supportsPdf`), `UnsupportedProviderFileError`, `MalformedModelOutputError`, `documents.status='failed'` on OCR errors (zero invented extraction rows), failed extraction UI guidance (`"Upload a photo, or try again with a different file."`), `tests/fixtures/fictional-rx.pdf`, and `npm run ocr:smoke`. 8 test files (46 tests), `type-check`, `lint`, `ai:verify` passed; local `ocr:smoke` confirmed `LLM_PROVIDER=openai` (`supportsPdf=false`) explicitly refuses PDFs; live Gemini/image `ocr:smoke` UNVERIFIED locally until user switches `LLM_PROVIDER=gemini` or supplies a demo prescription file. |
 | Phase 4 | T4 allergy class map | P1 | TODO | | |
 | Phase 5 | T5 unverified allergies | P2/low | TODO | | |
 | Phase 6 | T6 vital rules | P1 | TODO | | |

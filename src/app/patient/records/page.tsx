@@ -143,11 +143,18 @@ function PatientRecordsUploadContent() {
       }
 
       setFile(null);
-      setSuccess(
-        confirmJson.ocrEnqueued
-          ? 'File uploaded and queued for machine extraction (reviewed by clinician). It will stay marked "Unverified" until confirmed.'
-          : 'File uploaded and saved to your timeline (machine extraction skipped because OCR consent is off).'
-      );
+      if (confirmJson.ocrFailed) {
+        setError(
+          confirmJson.ocrMessage ??
+            'Machine extraction failed for this file. Upload a photo, or try again with a different file.'
+        );
+      } else {
+        setSuccess(
+          confirmJson.ocrEnqueued
+            ? 'File uploaded and queued for machine extraction (reviewed by clinician). It will stay marked "Unverified" until confirmed.'
+            : 'File uploaded and saved to your timeline (machine extraction skipped because OCR consent is off).'
+        );
+      }
     } catch {
       setError('Network error during upload');
     } finally {

@@ -9,8 +9,8 @@
 | `SUPABASE_SERVICE_ROLE_KEY` | Server only (`admin.ts`, `seed.ts`) | **Yes** | Never prefix `NEXT_PUBLIC_`; rotate prior dev key |
 | `UPSTASH_REDIS_REST_URL` | Server only (`rate-limit.ts`, `health/ready`) | **Yes** | Required in prod; auth/AI/upload routes fail closed without it |
 | `UPSTASH_REDIS_REST_TOKEN` | Server only (`rate-limit.ts`, `health/ready`) | **Yes** | Required in prod |
-| `LLM_PROVIDER` | Server only (`src/lib/ai/index.ts`) | No | `openai` or `gemini` |
-| `LLM_MODEL` | Server only (`src/lib/ai/index.ts`) | No | e.g., `gpt-4o-mini` |
+| `LLM_PROVIDER` | Server only (`src/lib/ai/index.ts`) | No | `gemini` (demo default — `supportsPdf=true` for PDF & image OCR) or `openai` (images only, `supportsPdf=false`) |
+| `LLM_MODEL` | Server only (`src/lib/ai/index.ts`) | No | e.g., `gemini-2.0-flash` or `gpt-4o-mini` |
 | `LLM_API_KEY` | Server only (`src/lib/ai/index.ts`) | **Yes** | Server-only API key; rotate prior dev key |
 | `CRON_SECRET` | Server only (`jobs/process`) | **Yes** | Random secret `>= 32` chars; rotate prior dev secret |
 | `ALERT_ESCALATION_MINUTES` | Server & landing (`clinical/alerts.ts`, `outbox.ts`) | No | Escalation target in minutes (default `15`, validated `1–60`) |
