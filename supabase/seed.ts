@@ -116,6 +116,7 @@ async function seed() {
     // Bacterial Infection
     { generic_name: 'Amoxicillin', strength: '500 mg', form: 'capsule', condition_tag: 'Bacterial Infection', unit_price_inr: 2.10, market_price_inr: 9.50, is_jan_aushadhi: true },
     { generic_name: 'Azithromycin', strength: '500 mg', form: 'tablet', condition_tag: 'Bacterial Infection', unit_price_inr: 6.50, market_price_inr: 24.00, is_jan_aushadhi: true },
+    { generic_name: 'Co-trimoxazole', strength: '160/800 mg', form: 'tablet', condition_tag: 'Bacterial Infection', unit_price_inr: 1.25, market_price_inr: 4.50, is_jan_aushadhi: true },
   ];
 
   for (const med of medicines) {

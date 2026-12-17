@@ -33,7 +33,11 @@ export const COMMON_RURAL_CONDITIONS_CATALOG = [
   },
   {
     condition: 'Bacterial Infection',
-    options: ['Amoxicillin 500 mg (₹2.10 vs ₹9.50 market)', 'Azithromycin 500 mg (₹6.50 vs ₹24.00 market)'],
+    options: [
+      'Amoxicillin 500 mg (₹2.10 vs ₹9.50 market)',
+      'Azithromycin 500 mg (₹6.50 vs ₹24.00 market)',
+      'Co-trimoxazole 160/800 mg (₹1.25 vs ₹4.50 market)',
+    ],
   },
 ] as const;
 
