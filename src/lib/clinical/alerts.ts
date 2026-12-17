@@ -351,32 +351,129 @@ export const URGENT_SYMPTOMS = [
 ] as const;
 
 const URGENT_SYMPTOM_PATTERNS: Array<{ label: string; regex: RegExp }> = [
-  { label: 'chest pain', regex: /\bchest\s*pain\b|सीने\s*में\s*दर्द/i },
-  { label: 'breathlessness', regex: /\bbreathless(?:ness)?\b|\bshortness of breath\b|सांस\s*फूलना/i },
-  { label: 'one-sided weakness', regex: /\bone[-\s]*sided\s*weakness\b|एक\s*तरफ\s*कमजोरी/i },
+  { label: 'chest pain', regex: /\bchest\s*[-\s]*pain\b|(?:सीने|छाती)\s*में\s*दर्द/i },
+  {
+    label: 'breathlessness',
+    regex: /\bbreathless(?:ness)?\b|\bshortness of breath\b|सा[ंँ]स\s*फूलना/i,
+  },
+  {
+    label: 'one-sided weakness',
+    regex: /\bone[-\s]*sided\s*weakness\b|एक\s*तरफ\s*कमजोरी/i,
+  },
   { label: 'confusion', regex: /\bconfusion\b|\bconfused\b|भ्रम/i },
   { label: 'fainting', regex: /\bfaint(?:ing|ed)?\b|\bpassed out\b|बेहोशी/i },
 ];
 
 /**
- * Deterministic urgent symptom evaluation for 7-day check-ins.
+ * Preceding / following word windows (per clause) used to ignore negated mentions.
+ */
+export const SYMPTOM_NEGATION_PRECEDING_WINDOW = 4;
+export const SYMPTOM_NEGATION_FOLLOWING_WINDOW = 2;
+
+const CLAUSE_BREAK_REGEX =
+  /[,.;:!?\n।\u0965]|\b(?:but|however|except|although|though|yet)\b|(?:^|\s)(?:लेकिन|मगर|परंतु|किंतु|हालांकि|जबकि)(?=\s|$)/gi;
+
+const ENGLISH_PRECEDING_NEGATIONS = new Set([
+  'no',
+  'not',
+  'without',
+  'denies',
+  'denied',
+  'deny',
+  'never',
+  'neither',
+  'nor',
+  'none',
+]);
+
+const HINDI_NEGATIONS = new Set(['नहीं', 'नही', 'न', 'बिना']);
+
+function tokenizeClauseWords(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[\s/()\[\]"'`-]+/)
+    .map((w) => w.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Returns true if a specific symptom match at [matchStart, matchEnd] is negated
+ * within the same clause. Biased toward safety: if unsure, returns false (alerts).
+ */
+export function isSymptomMatchNegated(
+  text: string,
+  matchStart: number,
+  matchEnd: number
+): boolean {
+  const beforeRaw = text.slice(0, matchStart);
+  let clauseStart = 0;
+  for (const m of beforeRaw.matchAll(CLAUSE_BREAK_REGEX)) {
+    clauseStart = (m.index ?? 0) + m[0].length;
+  }
+  const precedingClause = beforeRaw.slice(clauseStart);
+  const precedingWords = tokenizeClauseWords(precedingClause).slice(
+    -SYMPTOM_NEGATION_PRECEDING_WINDOW
+  );
+
+  for (let i = 0; i < precedingWords.length; i += 1) {
+    const word = precedingWords[i]!;
+    if (ENGLISH_PRECEDING_NEGATIONS.has(word) || HINDI_NEGATIONS.has(word)) {
+      return true;
+    }
+    if (word === 'absence' && precedingWords[i + 1] === 'of') {
+      return true;
+    }
+  }
+
+  const afterRaw = text.slice(matchEnd);
+  const afterBreak = afterRaw.search(CLAUSE_BREAK_REGEX);
+  const followingClause = afterBreak >= 0 ? afterRaw.slice(0, afterBreak) : afterRaw;
+  const followingWords = tokenizeClauseWords(followingClause).slice(
+    0,
+    SYMPTOM_NEGATION_FOLLOWING_WINDOW
+  );
+
+  return followingWords.some((word) => HINDI_NEGATIONS.has(word));
+}
+
+function hasAffirmedSymptomMatch(text: string, regex: RegExp): boolean {
+  if (!text.trim()) return false;
+  const flags = regex.flags.includes('g') ? regex.flags : `${regex.flags}g`;
+  const globalRegex = new RegExp(regex.source, flags);
+
+  for (const match of text.matchAll(globalRegex)) {
+    const start = match.index ?? 0;
+    const end = start + match[0].length;
+    if (!isSymptomMatchNegated(text, start, end)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Deterministic urgent symptom evaluation for 7-day check-ins with clause-scoped negation handling.
+ * Biased toward safety: if both a negated and an affirmed mention appear, or if unsure, raises the alert.
  */
 export function detectUrgentSymptoms(
   selectedSymptoms: string[],
   freeText: string
 ): string[] {
   const matched = new Set<string>();
-  const combined = `${selectedSymptoms.join(' ')} ${freeText}`.trim();
+  const extraTexts: string[] = [];
 
   for (const s of selectedSymptoms) {
     const norm = s.toLowerCase().trim();
     if ((URGENT_SYMPTOMS as readonly string[]).includes(norm)) {
       matched.add(norm);
+    } else if (norm) {
+      extraTexts.push(s);
     }
   }
 
+  const candidateTexts = [freeText, ...extraTexts].filter((t) => t.trim().length > 0);
   for (const pattern of URGENT_SYMPTOM_PATTERNS) {
-    if (pattern.regex.test(combined)) {
+    if (candidateTexts.some((txt) => hasAffirmedSymptomMatch(txt, pattern.regex))) {
       matched.add(pattern.label);
     }
   }

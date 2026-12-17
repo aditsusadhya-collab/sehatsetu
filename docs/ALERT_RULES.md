@@ -25,3 +25,11 @@ All deterministic vital rules live in one configuration object (`DEMO_DEFAULT_VI
   3. Code fallback (`DEMO_DEFAULT_VITAL_RULES`)
   Non-null fields override lower layers without erasing default watch bands when only urgent fields are customized. Urgent rules are always evaluated before watch rules.
 - **Recorded-only vitals (`heart_rate`, `weight`)**: Accepted for charting only; `POST /api/v1/vitals` returns `severity: null`, `evaluated: false`, and `evaluationNote: "Recorded only, no alert rule"` (shown in the UI so users never expect automated alerts on them).
+
+## Check-in Symptom Screening & Negation Scope
+
+- **Deterministic keyword matching (NOT natural-language understanding)**: `detectUrgentSymptoms()` in `src/lib/clinical/alerts.ts` uses keyword patterns plus a small clause-scoped negation helper (`SYMPTOM_NEGATION_PRECEDING_WINDOW = 4` words, `SYMPTOM_NEGATION_FOLLOWING_WINDOW = 2` words).
+- **Negation rules**:
+  - English: ignores a match preceded within the same clause by `no`, `not`, `without`, `denies`, `denied`, `deny`, `never`, `neither`, `nor`, `none`, or `absence of` (stopping at punctuation or contrast conjunctions such as `but`, `however`, `except`).
+  - Hindi: ignores a match followed within 2 words (`नहीं`, `नही`, `न`) or preceded within 4 words (`नहीं`, `नही`, `न`, `बिना`) in the same clause.
+- **Safety bias**: If the same note contains both a negated and an affirmed mention (or when uncertain), the urgent alert still fires. Because this is deterministic keyword matching rather than clinical language comprehension, all check-in notes remain visible in the clinician review queue.

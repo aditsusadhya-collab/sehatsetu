@@ -379,10 +379,43 @@ describe('Deterministic vital & symptom alert rules', () => {
     expect(evaluateVitalAlert({ type: 'bp', systolic: 166, diastolic: 80 }, merged).severity).toBe('urgent');
   });
 
-  it('detects urgent check-in symptoms deterministically', () => {
+  it('detects urgent check-in symptoms deterministically with English and Hindi negation handling', () => {
+    // Affirmed English & Hindi
     expect(detectUrgentSymptoms(['chest pain'], '')).toEqual(['chest pain']);
     expect(detectUrgentSymptoms([], 'Feeling severe breathlessness today')).toEqual(['breathlessness']);
+    expect(detectUrgentSymptoms([], 'chest pain')).toEqual(['chest pain']);
+    expect(detectUrgentSymptoms([], 'सीने में दर्द है')).toEqual(['chest pain']);
+    expect(detectUrgentSymptoms([], 'छाती में दर्द है')).toEqual(['chest pain']);
     expect(detectUrgentSymptoms([], 'Mild headache')).toEqual([]);
+
+    // Negated English (preceding window)
+    expect(detectUrgentSymptoms([], 'no chest pain')).toEqual([]);
+    expect(detectUrgentSymptoms([], 'NO CHEST PAIN!')).toEqual([]);
+    expect(detectUrgentSymptoms([], 'no chest pain, feeling fine')).toEqual([]);
+    expect(detectUrgentSymptoms([], 'without chest pain')).toEqual([]);
+    expect(detectUrgentSymptoms([], 'Patient denies chest-pain or shortness of breath')).toEqual([]);
+    expect(
+      detectUrgentSymptoms([], 'Patient denies fever, cough, cold, headache or chest pain')
+    ).toEqual(['chest pain']); // Outside 4-word negation window -> conservative safety alert
+    expect(detectUrgentSymptoms([], 'not having chest pain; never fainted; absence of confusion')).toEqual([]);
+
+    // Negated Hindi (following & preceding)
+    expect(detectUrgentSymptoms([], 'छाती में दर्द नहीं')).toEqual([]);
+    expect(detectUrgentSymptoms([], 'सीने में दर्द नहीं है।')).toEqual([]);
+    expect(detectUrgentSymptoms([], 'सीने में दर्द न')).toEqual([]);
+    expect(detectUrgentSymptoms([], 'नहीं हो रहा सीने में दर्द')).toEqual([]);
+
+    // Contrast & mixed negated + affirmed -> safety bias alerts
+    expect(detectUrgentSymptoms([], 'no fever but chest pain')).toEqual(['chest pain']);
+    expect(detectUrgentSymptoms([], 'no chest pain earlier, now chest pain again')).toEqual([
+      'chest pain',
+    ]);
+    expect(detectUrgentSymptoms([], 'छाती में दर्द नहीं लेकिन सांस फूलना')).toEqual([
+      'breathlessness',
+    ]);
+    expect(detectUrgentSymptoms([], 'no chest pain yesterday, today CHEST PAIN.')).toEqual([
+      'chest pain',
+    ]);
   });
 });
 
@@ -586,5 +619,28 @@ describe('Phase 4 Gate: high BP entry reaches doctor screen and escalates if una
     expect(hrJson.evaluated).toBe(false);
     expect(hrJson.evaluationNote).toBe(RECORDED_ONLY_VITAL_NOTE);
     expect(db.alerts).toHaveLength(2);
+  });
+
+  it('creates no urgent alert for check-in saying "no chest pain, feeling fine"', async () => {
+    const res = await submitCheckin(
+      new Request('http://localhost:3000/api/v1/checkins/new', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          medicinesTaken: 'all',
+          sideEffects: [],
+          symptoms: [],
+          newProblems: 'no chest pain, feeling fine',
+          alertFollowup: '',
+        }),
+      }),
+      { params: Promise.resolve({ id: 'new' }) }
+    );
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.callEmergency).toBe(false);
+    expect(json.urgentSymptoms).toEqual([]);
+    expect(json.alertId).toBeNull();
+    expect(db.alerts).toHaveLength(0);
   });
 });
