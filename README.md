@@ -14,6 +14,7 @@ Sehat Safe bridges the 15-day gap between visiting doctors in rural clinics by c
 - **Validation & Testing**: Shared Zod contracts (`src/lib/contracts.ts`), **10** Vitest test files (**67** tests: 63 unit/integration + 4 live Postgres RLS tests in `tests/rls-database.test.ts`), and **3** Playwright E2E spec files (**9** tests).
 - **Offline Scope**: Emergency numbers work offline (`/emergency` cached via `/sw.js`). Vitals, check-ins, and dose logs require an online connection and display `"No connection. Your entry was not saved. Try again when you are online."` when disconnected.
 - **Portal Live Updates**: Alert, referral, delivery, expiry, and demand-estimate views update every 15 seconds via visibility-aware polling (`src/lib/hooks/useLivePolling.ts`, paused when hidden and refreshed when visible, rather than WebSocket push).
+- **Build & Git History**: See [docs/BUILD_TIMELINE.md](docs/BUILD_TIMELINE.md) for the commit-by-commit git log, migration timeline (`0001`–`0008`), and team ownership matrix.
 
 ## Setup & Deployment
 
