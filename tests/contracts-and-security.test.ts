@@ -22,6 +22,7 @@ import {
   type VisibilityPollingTarget,
 } from '@/lib/hooks/useLivePolling';
 import { GET as healthGet } from '@/app/api/v1/health/route';
+import { GET as readyGet } from '@/app/api/v1/health/ready/route';
 import { buildCspHeader } from '@/lib/csp';
 import { verifySameOrigin, apiError } from '@/lib/security';
 import { checkRateLimit, resetRateLimitMemoryForTests } from '@/lib/rate-limit';
@@ -471,6 +472,80 @@ describe('Phase 1 security hardening (CSP, uploads, password policy, production 
       const src = readFileSync(join(process.cwd(), relPath), 'utf8');
       expect(src).toContain('Updated {lastUpdatedLabel}');
       expect(src).not.toMatch(/useLivePolling\([^,]+,\s*\d+\)/);
+    }
+  });
+
+  it('has zero user-visible old product names in src/ UI, i18n, prompts, and public/ (Phase 16)', () => {
+    function collectFiles(dir: string): string[] {
+      const out: string[] = [];
+      for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry);
+        if (statSync(full).isDirectory()) {
+          out.push(...collectFiles(full));
+        } else if (/\.(ts|tsx|js|svg|json)$/i.test(entry)) {
+          out.push(full);
+        }
+      }
+      return out;
+    }
+
+    const targets = [
+      ...collectFiles(join(process.cwd(), 'src', 'app')),
+      ...collectFiles(join(process.cwd(), 'src', 'components')),
+      ...collectFiles(join(process.cwd(), 'src', 'lib', 'ai')),
+      ...collectFiles(join(process.cwd(), 'public')),
+      join(process.cwd(), 'src', 'lib', 'i18n.ts'),
+      join(process.cwd(), 'src', 'lib', 'patient-i18n.ts'),
+      join(process.cwd(), 'src', 'lib', 'brand.ts'),
+    ];
+
+    for (const file of targets) {
+      const content = readFileSync(file, 'utf8');
+      expect(content, `Unexpected old brand name in ${file}`).not.toMatch(
+        /\b(?:SehatSetu|Sehat Setu|Sehaj Sev|Sehaj)\b|सहज सेव/
+      );
+    }
+  });
+
+  it('exposes rateLimit & notifications status in health/ready without leaking secret values (Phase 16)', async () => {
+    const origLlm = process.env.LLM_API_KEY;
+    const origTg = process.env.TELEGRAM_BOT_TOKEN;
+    const origNotify = process.env.NOTIFY_PROVIDER;
+    const origCron = process.env.CRON_SECRET;
+
+    try {
+      process.env.LLM_API_KEY = 'super-secret-llm-sentinel-999';
+      process.env.TELEGRAM_BOT_TOKEN = '123456789:super-secret-telegram-sentinel';
+      process.env.NOTIFY_PROVIDER = 'telegram';
+      process.env.CRON_SECRET = 'super-secret-cron-sentinel-000000';
+
+      const res = await readyGet(new Request('http://localhost:3000/api/v1/health/ready'));
+      const raw = await res.text();
+      const json = JSON.parse(raw) as {
+        checks: {
+          db: string;
+          redis: string;
+          rateLimit: { configured: boolean; mode: string };
+          notifications: { configured: boolean; provider: string };
+        };
+      };
+
+      expect(json.checks.rateLimit).toBeDefined();
+      expect(typeof json.checks.rateLimit.configured).toBe('boolean');
+      expect(json.checks.notifications).toEqual({ configured: true, provider: 'telegram' });
+
+      expect(raw).not.toContain('super-secret-llm-sentinel-999');
+      expect(raw).not.toContain('123456789:super-secret-telegram-sentinel');
+      expect(raw).not.toContain('super-secret-cron-sentinel-000000');
+    } finally {
+      if (origLlm !== undefined) process.env.LLM_API_KEY = origLlm;
+      else delete process.env.LLM_API_KEY;
+      if (origTg !== undefined) process.env.TELEGRAM_BOT_TOKEN = origTg;
+      else delete process.env.TELEGRAM_BOT_TOKEN;
+      if (origNotify !== undefined) process.env.NOTIFY_PROVIDER = origNotify;
+      else delete process.env.NOTIFY_PROVIDER;
+      if (origCron !== undefined) process.env.CRON_SECRET = origCron;
+      else delete process.env.CRON_SECRET;
     }
   });
 });

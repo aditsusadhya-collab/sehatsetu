@@ -227,7 +227,7 @@ function RegisterFormContent() {
                   required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="+919876543210"
+                  placeholder="+919000000000"
                   className="min-h-11 w-full rounded-md border border-border bg-surface px-3 py-2 text-base text-ink focus:border-primary focus:outline-none"
                 />
               </div>

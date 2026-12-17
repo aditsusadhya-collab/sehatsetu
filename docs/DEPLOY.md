@@ -42,6 +42,7 @@
 ### Step B — Upstash Redis
 1. Create a serverless Redis database on Upstash (regional proximity to Vercel & Supabase, e.g., `ap-southeast-1` / Mumbai/Singapore).
 2. Copy `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` into Vercel Production Environment Variables.
+3. **Production fail-closed warning**: In `NODE_ENV=production`, `checkRateLimit()` fails closed with **HTTP 503** on `login`, `register`, `otp`, `upload`, `qr_resolve`, and `ai` whenever Upstash variables are missing — this means `/api/v1/auth/login` itself fails on stage/production until Upstash Redis env vars are configured. Verify live status via `GET /api/v1/health/ready` (`checks.rateLimit.configured` and `checks.notifications.configured`, zero secrets exposed).
 
 ### Step C — Vercel Deployment & Cron Schedule
 1. Connect the repository root (`sehatsetu/`) to Vercel (`Node.js >= 20.9`).

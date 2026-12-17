@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { PortalShell } from '@/components/PortalShell';
 import { StatusBadge } from '@/components/StatusBadge';
 import { getPatientCopy, patientEn } from '@/lib/i18n';
+import type { AiProviderDisclosure } from '@/lib/ai/provider-info';
 import type { ConsentPurpose, Language } from '@/types/database';
 
 interface ConsentItem {
@@ -16,6 +17,7 @@ interface ConsentItem {
 function PatientPrivacyContent({ language }: { language: Language }) {
   const t = getPatientCopy(language).privacy;
   const [items, setItems] = useState<ConsentItem[]>([]);
+  const [aiNotice, setAiNotice] = useState<AiProviderDisclosure | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyPurpose, setBusyPurpose] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +34,7 @@ function PatientPrivacyContent({ language }: { language: Language }) {
       }
       setError(null);
       setItems((json.items ?? []) as ConsentItem[]);
+      setAiNotice((json.aiProcessingNotice as AiProviderDisclosure | undefined) ?? null);
     } catch {
       setError(errCopy.networkErrorLoad);
     } finally {
@@ -112,7 +115,12 @@ function PatientPrivacyContent({ language }: { language: Language }) {
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h2 className="text-base font-medium text-ink">{info.title}</h2>
-                  <p className="text-sm text-muted">{info.desc}</p>
+                  <p className="text-sm text-muted">
+                    {info.desc}
+                    {(item.purpose === 'ai_ocr' || item.purpose === 'ai_checkin_summary') &&
+                      aiNotice &&
+                      ` (${language === 'hi' ? aiNotice.summaryHi : aiNotice.summaryEn})`}
+                  </p>
                 </div>
                 <StatusBadge
                   tone={item.granted ? 'ok' : 'warn'}

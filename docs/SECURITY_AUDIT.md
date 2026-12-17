@@ -1,4 +1,4 @@
-# Sehaj Sev — Phase 1 Security Audit & Remediation Report
+# Sehat Safe (`sehatsetu` package) — Phase 1 Security Audit & Remediation Report
 
 Date: 2026-12-09 | Branch: `chore/full-audit`
 
@@ -16,7 +16,7 @@ Date: 2026-12-09 | Branch: `chore/full-audit`
 | SEC-08 | `GET /api/v1/villages` used `createAdminSupabaseClient()` for public list up to 100 rows; `GET /api/v1/forecasts` parsed query params without Zod | **Medium** | `src/app/api/v1/villages/route.ts:1-54`, `src/app/api/v1/forecasts/route.ts:10-42` | Switched `villages` to anon `createServerSupabaseClient()` (`limit <= 25`, public RLS policy) and added Zod query schema to `forecasts` | **Fixed** |
 | SEC-09 | `eslint-config-next` (`^15.3.0`) lagged behind `next` (`^16.5.1`) | **Low** | `package.json:41` | Upgraded `eslint-config-next` to `16.5.1`; `npm audit` shows `0` vulnerabilities | **Fixed** |
 | SEC-10 | `POST /api/v1/patients/[id]/qr` revokes prior QR token via hash rotation, but `core.patients` has no `qr_expires_at` TTL column yet | **Medium** | `src/app/api/v1/patients/[id]/qr/route.ts:39-49`, `supabase/migrations/0001_foundation_schema.sql` | Revocable opaque random tokens + `resolveAuthorizedPatient` + audit logging verified. **QR tokens can be revoked at any time; expiry is the next hardening step.** | **Open (deferred; ask before migration)** |
-| SEC-11 | `GET /api/v1/villages/map` uses `createAdminSupabaseClient()` to summarize public clinic camp dates across `pharmacy.pharmacies` and `clinical.doctor_visits` without exposing PHI | **Low** | `src/app/api/v1/villages/map/route.ts:1-66` | Justified: returns only non-PII `sectorCode`, village names, pharmacy names, and `nextVisitDate`, now rate-limited (`public` bucket) | **Verified / Mitigated** |
+| SEC-11 | `GET /api/v1/villages/map` uses `createAdminSupabaseClient()` to summarize public clinic camp dates across `pharmacy.pharmacies` and `clinical.doctor_visits` without exposing PHI | **Low** | `src/app/api/v1/villages/map/route.ts:1-66` | **Reviewed decision (`SEC-11`)**: both public `/villages` and `/villages/map` endpoints return strictly non-PII sector names, pharmacies, and scheduled clinic camp dates, and are rate-limited (`public` bucket). | **Verified / Mitigated** |
 
 ## Detailed Verification Notes (1.2 – 1.12)
 - **50 API Routes Authentication & Authorization (1.2)**: Audited all 50 `src/app/api/v1/**/route.ts` handlers. Exactly 7 are intentionally unauthenticated (`auth/login`, `auth/register`, `auth/logout`, `health`, `health/ready`, `villages`, `villages/map`), plus `jobs/process` gated by timing-safe `CRON_SECRET` Bearer verification. The remaining 42 enforce `authenticateRequest()` (with AAL2 MFA for `admin`/`doctor`, 12-hour session expiry `SESSION_MAX_AGE_MS`, and verified active staff check) plus `hasAllowedRole()` / `resolveAuthorizedPatient()`.

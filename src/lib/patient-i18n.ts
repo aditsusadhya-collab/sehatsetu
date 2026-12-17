@@ -235,11 +235,11 @@ export const patientEn = {
       },
       ai_ocr: {
         title: 'Machine Text Extraction (OCR, reviewed by clinician)',
-        desc: 'Allows machine extraction of uploaded files to draft unverified text for clinician review.',
+        desc: 'Allows machine extraction via the configured cloud provider (Google Gemini or OpenAI API); processing happens outside India, reviewed by a clinician, and demo data is fictional.',
       },
       ai_checkin_summary: {
         title: 'Weekly Check-in Summaries',
-        desc: 'Allows machine-generated summarizing (reviewed by clinician) of your 7-day check-in answers.',
+        desc: 'Allows machine-generated summarizing via the configured cloud provider (Google Gemini or OpenAI API); processing happens outside India, reviewed by a clinician, and demo data is fictional.',
       },
       care_sharing: {
         title: 'Care Team Sharing',
@@ -292,7 +292,8 @@ export const patientEn = {
     uploadConsentTitle: 'Upload Consent (record_upload)',
     uploadConsentDesc: 'Required to store prescriptions or reports.',
     ocrConsentTitle: 'Machine Reading Consent (ai_ocr)',
-    ocrConsentDesc: 'Optional: machine-generated text, reviewed by clinician.',
+    ocrConsentDesc:
+      'Optional: machine reading via configured cloud provider (Google Gemini or OpenAI API); processing happens outside India, reviewed by a clinician, and demo data is fictional.',
     grantedBadge: 'Granted',
     grantUploadConsent: 'Grant Upload Consent',
     grantOcrConsent: 'Grant OCR Consent',
@@ -632,11 +633,11 @@ export const patientHi: PatientCopy = {
       },
       ai_ocr: {
         title: 'मशीन टेक्स्ट रीडिंग (OCR, डॉक्टर द्वारा जांचा हुआ)',
-        desc: 'अपलोड की गई फ़ाइलों से डॉक्टर की समीक्षा के लिए शुरुआती टेक्स्ट निकालने की अनुमति देता है।',
+        desc: 'कॉन्फ़िगर की गई क्लाउड सेवा (Google Gemini या OpenAI API) से डॉक्टर की समीक्षा के लिए टेक्स्ट निकालने की अनुमति देता है; प्रोसेसिंग भारत के बाहर होती है और डेमो डेटा काल्पनिक है।',
       },
       ai_checkin_summary: {
         title: 'साप्ताहिक जांच सारांश',
-        desc: 'आपके 7-दिन की जांच के जवाबों का डॉक्टर के देखने के लिए सारांश बनाने की अनुमति देता है।',
+        desc: 'कॉन्फ़िगर की गई क्लाउड सेवा (Google Gemini या OpenAI API) से 7-दिन की जांच का सारांश बनाने की अनुमति देता है; प्रोसेसिंग भारत के बाहर होती है और डेमो डेटा काल्पनिक है।',
       },
       care_sharing: {
         title: 'देखभाल टीम के साथ साझा करना',
@@ -689,7 +690,8 @@ export const patientHi: PatientCopy = {
     uploadConsentTitle: 'अपलोड सहमति (record_upload)',
     uploadConsentDesc: 'पर्चे या रिपोर्ट सहेजने के लिए जरूरी।',
     ocrConsentTitle: 'मशीन रीडिंग सहमति (ai_ocr)',
-    ocrConsentDesc: 'वैकल्पिक: मशीन द्वारा पढ़ा गया टेक्स्ट, डॉक्टर द्वारा जांचा हुआ।',
+    ocrConsentDesc:
+      'वैकल्पिक: क्लाउड सेवा (Google Gemini या OpenAI API) द्वारा पढ़ा गया टेक्स्ट, भारत के बाहर संसाधित, डॉक्टर द्वारा जांचा हुआ (डेमो डेटा काल्पनिक है)।',
     grantedBadge: 'सहमति दी गई',
     grantUploadConsent: 'अपलोड सहमति दें',
     grantOcrConsent: 'OCR सहमति दें',

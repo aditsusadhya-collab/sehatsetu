@@ -1,6 +1,6 @@
 # Sehat Safe — Warm Civic Health Portal Design System
 
-Target standard: Government-grade, warm parchment & olive institutional UI, WCAG 2.1 AA compliant (`>= 4.5:1` normal text, `>= 3:1` UI components & large display), zero cool blues/purples/slates, zero gradients or glass effects, `360px` mobile-first, bilingual English + Hindi (Devanagari).
+Target standard: Government-grade, warm parchment & olive institutional UI, tested against WCAG 2.1 AA on public pages (`>= 4.5:1` normal text, `>= 3:1` UI components & large display), zero cool blues/purples/slates, zero gradients or glass effects, `360px` mobile-first, bilingual English + Hindi (Devanagari).
 
 ## 1. Color Tokens (Preserving Tailwind Token Names in `tailwind.config.ts`)
 

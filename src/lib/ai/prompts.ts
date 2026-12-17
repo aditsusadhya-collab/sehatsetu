@@ -1,5 +1,5 @@
 /**
- * Centralized LLM System Prompts & Few-Shot Examples ("Training Prompts") for Sehaj Sev.
+ * Centralized LLM System Prompts & Few-Shot Examples ("Training Prompts") for Sehat Safe.
  *
  * Focused on 5 common rural India conditions:
  * 1. Type 2 Diabetes (Metformin, Glimepiride, Metformin SR)

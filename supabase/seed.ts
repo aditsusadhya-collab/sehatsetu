@@ -410,7 +410,7 @@ async function seed() {
     }
   }
 
-  console.info('SehatSetu fictional seed complete.');
+  console.info('Sehat Safe fictional seed complete.');
   if (!process.env.SEED_DEFAULT_PASSWORD) {
     console.info(`Generated seed password (change after first login): ${seedPassword}`);
   }

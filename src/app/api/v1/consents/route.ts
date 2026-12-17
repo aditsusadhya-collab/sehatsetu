@@ -7,6 +7,7 @@ import {
   revokeConsentSchema,
 } from '@/lib/contracts';
 import { resolveAuthorizedPatient } from '@/lib/patient-access';
+import { getAiProviderDisclosure } from '@/lib/ai/provider-info';
 import { apiError, createRequestId, extractClientIp, verifySameOrigin } from '@/lib/security';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 
@@ -72,6 +73,7 @@ export async function GET(request: Request) {
   return NextResponse.json({
     patientId,
     items: purposes,
+    aiProcessingNotice: getAiProviderDisclosure(process.env.LLM_PROVIDER),
   });
 }
 

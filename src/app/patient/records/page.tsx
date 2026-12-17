@@ -6,6 +6,7 @@ import { PortalShell } from '@/components/PortalShell';
 import { StatusBadge } from '@/components/StatusBadge';
 import { ALLOWED_DOCUMENT_MIMES, MAX_DOCUMENT_BYTES } from '@/lib/contracts';
 import { getPatientCopy, patientEn } from '@/lib/i18n';
+import type { AiProviderDisclosure } from '@/lib/ai/provider-info';
 import type { Language } from '@/types/database';
 
 interface ConsentState {
@@ -17,6 +18,7 @@ function PatientRecordsUploadContent({ language }: { language: Language }) {
   const t = getPatientCopy(language).records;
   const [patientId, setPatientId] = useState<string | null>(null);
   const [consents, setConsents] = useState<ConsentState[]>([]);
+  const [aiNotice, setAiNotice] = useState<AiProviderDisclosure | null>(null);
   const [loading, setLoading] = useState(true);
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -39,6 +41,7 @@ function PatientRecordsUploadContent({ language }: { language: Language }) {
       setError(null);
       setPatientId(pJson.items?.[0]?.id ?? null);
       setConsents((cJson.items ?? []) as ConsentState[]);
+      setAiNotice((cJson.aiProcessingNotice as AiProviderDisclosure | undefined) ?? null);
     } catch {
       setError(errCopy.networkErrorConsents);
     } finally {
@@ -211,7 +214,10 @@ function PatientRecordsUploadContent({ language }: { language: Language }) {
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
             <div>
               <p className="font-medium text-ink">{t.ocrConsentTitle}</p>
-              <p className="text-xs text-muted">{t.ocrConsentDesc}</p>
+              <p className="text-xs text-muted">
+                {t.ocrConsentDesc}
+                {aiNotice && ` (${language === 'hi' ? aiNotice.summaryHi : aiNotice.summaryEn})`}
+              </p>
             </div>
             {hasOcrConsent ? (
               <StatusBadge tone="ok" label={t.grantedBadge} />
