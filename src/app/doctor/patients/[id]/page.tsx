@@ -6,7 +6,11 @@ import { useSearchParams } from 'next/navigation';
 import { PortalShell } from '@/components/PortalShell';
 import { StatusBadge } from '@/components/StatusBadge';
 import { PatientTimelineView } from '@/components/PatientTimelineView';
-import { findAllergyMatches } from '@/lib/clinical/allergy-check';
+import {
+  ALLERGY_CHECK_DISCLAIMER,
+  findAllergyMatches,
+  formatAllergyWarningText,
+} from '@/lib/clinical/allergy-check';
 
 interface MedicineOption {
   id: string;
@@ -558,7 +562,10 @@ function DoctorPatientWorkspace({ patientId }: { patientId: string }) {
 
         <div className="space-y-3 border-t border-border pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-base font-medium text-ink">Prescribed Medicines</h3>
+            <div>
+              <h3 className="text-base font-medium text-ink">Prescribed Medicines</h3>
+              <p className="text-xs text-muted">{ALLERGY_CHECK_DISCLAIMER}</p>
+            </div>
             {medicines.length > 0 && (
               <button
                 type="button"
@@ -647,10 +654,9 @@ function DoctorPatientWorkspace({ patientId }: { patientId: string }) {
             <div className="rounded-md border border-status-urgent/40 bg-status-urgent-bg p-4">
               <p className="font-medium text-status-urgent">
                 Allergy Warning:{' '}
-                {allergyWarnings
-                  .map((w) => `${w.genericName} matches recorded allergy "${w.allergySubstance}" (${w.severity})`)
-                  .join('; ')}
+                {allergyWarnings.map(formatAllergyWarningText).join('; ')}
               </p>
+              <p className="mt-1 text-xs text-muted">{ALLERGY_CHECK_DISCLAIMER}</p>
               <label className="mt-2 inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink">
                 <input
                   type="checkbox"

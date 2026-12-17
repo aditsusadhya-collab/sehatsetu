@@ -5,7 +5,11 @@ import {
   hasAllowedRole,
   storeIdempotency,
 } from '@/lib/auth';
-import { findAllergyMatches } from '@/lib/clinical/allergy-check';
+import {
+  ALLERGY_CHECK_DISCLAIMER,
+  findAllergyMatches,
+  formatAllergyWarningText,
+} from '@/lib/clinical/allergy-check';
 import { createPrescriptionSchema } from '@/lib/contracts';
 import { resolveAuthorizedPatient } from '@/lib/patient-access';
 import { checkRateLimit, rateLimitErrorResponse } from '@/lib/rate-limit';
@@ -106,12 +110,10 @@ export async function POST(request: Request) {
   );
 
   if (warnings.length > 0 && !input.acknowledgeAllergyWarning) {
-    const summary = warnings
-      .map((w) => `${w.genericName} matches recorded allergy ${w.allergySubstance} (${w.severity})`)
-      .join('; ');
+    const summary = warnings.map(formatAllergyWarningText).join('; ');
     return apiError(
       'ALLERGY_WARNING',
-      `Allergy warning: ${summary}. Confirm override or choose another medicine.`,
+      `Allergy warning: ${summary}. (${ALLERGY_CHECK_DISCLAIMER}.) Confirm override or choose another medicine.`,
       409,
       requestId
     );

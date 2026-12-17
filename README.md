@@ -7,6 +7,7 @@ Sehat Safe bridges the 15-day gap between visiting doctors in rural clinics by c
 - **Database & Auth**: Supabase Postgres (`core`, `clinical`, `pharmacy`, `ops` schemas with Row Level Security on every table), Supabase Auth (with mandatory TOTP MFA for `doctor` and `admin`), and private Storage (`patient-records`).
 - **Rate Limiting**: Upstash Redis (`@upstash/ratelimit`) with sliding-window buckets on auth, upload, QR resolve, AI, and admin routes.
 - **Server-Only AI Adapter**: `src/lib/ai/index.ts` configured via `LLM_PROVIDER`, `LLM_MODEL`, and `LLM_API_KEY` for vision OCR extraction, 7-day check-in summaries, and plain-language pharmacy forecast explanations. Demo uses `LLM_PROVIDER=gemini` (`supportsPdf=true`) for PDF prescriptions; `openai` supports image OCR only (`supportsPdf=false`) and refuses PDFs explicitly without inventing fields.
+- **Clinical Allergy Screening**: `src/lib/clinical/allergy-classes.ts` and `src/lib/clinical/allergy-check.ts` provide class-aware warnings for Penicillins, Macrolides, NSAIDs (excluding paracetamol), and Sulfonamide antibiotics (excluding non-antibiotic sulfonamides such as glimepiride) — basic check, demo scope — does not replace clinical judgement.
 - **Validation & Testing**: Shared Zod contracts (`src/lib/contracts.ts`), Vitest unit + integration + live Postgres RLS tests, and Playwright E2E tests.
 
 ## Setup & Deployment

@@ -16,7 +16,7 @@ All demo records are fictional.
 ## 1:10 – 1:50 | 15-Day Doctor Visit, Allergy Check & Affordable Rx (Phase 3)
 1. Sign in as Doctor (`doctor.seed@sehatsetu.example` + TOTP MFA) → open **QR Scan** (`/doctor/scan`) or **Visit Queue** (`/doctor/queue`).
 2. Open the patient summary (`/doctor/patients/[id]`): review the **"Since Last Visit (Last 15 Days)"** panel.
-3. Record encounter and add a medicine matching the patient's recorded allergy → show the deterministic **Allergy Warning**.
+3. Record encounter and add a medicine matching the patient's recorded allergy (e.g., Amoxicillin for a Penicillin-allergic patient) → show the deterministic class-aware **Allergy Warning** (*basic check, demo scope — does not replace clinical judgement*).
 4. Switch to a lower-cost Jan Aushadhi option (e.g., `Metformin 500 mg ₹0.75 vs ₹3.20 market`) and complete the visit; show it appears immediately on the patient's portal.
 
 ## 1:50 – 2:30 | Immediate Urgent BP Alert & Missed Referral Rescue (Phases 4–5)
