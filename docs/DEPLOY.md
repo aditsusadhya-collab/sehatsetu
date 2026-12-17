@@ -13,6 +13,7 @@
 | `LLM_MODEL` | Server only (`src/lib/ai/index.ts`) | No | e.g., `gemini-2.0-flash` or `gpt-4o-mini` |
 | `LLM_API_KEY` | Server only (`src/lib/ai/index.ts`) | **Yes** | Server-only API key; rotate prior dev key |
 | `CRON_SECRET` | Server only (`jobs/process`) | **Yes** | Random secret `>= 32` chars; rotate prior dev secret |
+| `NOTIFY_PROVIDER` | Server (`src/lib/notify/`) | No | `telegram`, `whatsapp_cloud`, or `stub` (see `docs/NOTIFICATIONS.md` for `TELEGRAM_BOT_TOKEN`, `WHATSAPP_*`, `DEMO_NOTIFY_RECIPIENTS`) |
 | `ALERT_ESCALATION_MINUTES` | Server & landing (`clinical/alerts.ts`, `outbox.ts`) | No | Escalation target in minutes (default `15`, validated `1–60`) |
 | `APP_URL` | Server (`security.ts`, `env.ts`) | No | Production HTTPS origin (used for same-origin CSRF checks) |
 | `DATABASE_URL` | Local CLI (`seed.ts`, RLS tests) | **Yes** | Not required in Vercel runtime unless direct `pg` used |

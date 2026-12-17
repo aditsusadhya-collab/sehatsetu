@@ -1,6 +1,6 @@
 # Sehaj Sev — Phase 3 UI Audit Report
 
-Date: 2026-12-09 | Branch: `chore/full-audit`
+Date: 2026-12-09 | Branch: `chore/full-audit` *(Historical pre-remediation snapshot; visual tokens, Phosphor icons, typography `Hind`/`Lora`/`Tiro Devanagari Hindi`/`DM Mono`, React 19 `useEffect` hooks, and patient-portal Hindi `src/lib/patient-i18n.ts` were subsequently updated in Phases 4–11 on `chore/full-audit` and `fix/finals-audit`.)*
 
 ## 1. Visual Palette & Cool-Color Findings (`3.1`)
 - **Cool primary / accent palette (`tailwind.config.ts:11-26`)**: Uses cool slate/blue palette (`canvas #F8FAFC`, `primary #2563EB`, `primary-dark #1E3A8A`, `primary-soft #E0F2FE`, `ink #1F2937`, `muted #4B5563`, `border #CBD5E1`, cool green `#15803D` / `#DCFCE7`).

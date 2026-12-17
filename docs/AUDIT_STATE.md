@@ -10,6 +10,7 @@
   - Phase 4: Warm civic implementation across all 30 pages & shared views, Phosphor `<Icon>`, 0 cool colors, 0 React 19 lint errors/warnings.
   - Phase 5: React Bits motion components (`BlurText`, `CountUp`, `ScrollVelocity`, `FadeContent`, `AnimatedList`, `Stepper`, `BarDrawChart`), Low-Data toggle, `prefers-reduced-motion`, live polling timestamps.
   - Phase 6: Centralized brand (`src/lib/brand.ts`) updated to `Sehat Safe` / `सेहत सेफ़` (`sehat-safe`), custom `<BrandLogo />` implemented across headers, footer, login, register, `icon.svg`, `public/logo.svg`, and `manifest.ts`, humanized fonts (`Hind`, `Lora`, `Tiro Devanagari Hindi`, `DM Mono`).
-  - Phase 7: Axe WCAG 2.1 AA E2E across 360/768/1280px, `39/39` Vitest (with live Postgres RLS), `docs/FINAL_AUDIT_REPORT.md`, removed old Dhanvantari root files, pushed migrations `0001`–`0008` & seeded Supabase `geukjtcyguxafhphmnpg`, installed Vercel CLI (`68.9.0`).
+  - Phase 7: Axe WCAG 2.1 AA E2E across 360/768/1280px, `39/39` Vitest at that snapshot (with live Postgres RLS; expanded in later phases to 10 Vitest files / 67 tests), `docs/FINAL_AUDIT_REPORT.md`, removed old Dhanvantari root files, pushed migrations `0001`–`0008` & seeded remote Supabase (`NEXT_PUBLIC_SUPABASE_URL`, project ref redacted), installed Vercel CLI (`68.9.0`).
+- **Later Finals Audit (branch `fix/finals-audit`)**: Tracked in `docs/FINALS_STATE.md` and `docs/DOC_CODE_CONSISTENCY.md`.
 - **Next**:
   - Authenticate Vercel CLI (`vercel login`), run `vercel link`, provide Upstash Redis REST credentials (or opt-in fallback), and deploy (`vercel --prod`).
