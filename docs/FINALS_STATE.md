@@ -5,7 +5,7 @@ Baseline: `docs/FINALS_BASELINE.md`
 
 | Phase | Audit item | Priority | Status | Commit | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Phase 1 | T1 escalation sends nothing | P0 | DONE | fix(T1) | Added `src/lib/notify/` (`telegram`, `whatsapp_cloud`, `stub`), outbox triggers, UI delivery status, `docs/NOTIFICATIONS.md`, and `npm run notify:test`. Stub test & 41 unit tests passed; live `telegram` `notify:test` UNVERIFIED pending local `TELEGRAM_BOT_TOKEN` & `DEMO_NOTIFY_RECIPIENTS`. |
+| Phase 1 | T1 escalation sends nothing | P0 | DONE | fix(T1) (`c37e4ce`) | Added `src/lib/notify/` (`telegram`, `whatsapp_cloud`, `stub`), outbox triggers, UI delivery status, `docs/NOTIFICATIONS.md`, and `npm run notify:test`. Unit tests (8 files, 41 tests) and live `telegram` `npm run notify:test` (`externalId: 11`) passed. |
 | Phase 2 | T2 cron daily | P0 | TODO | | |
 | Phase 3 | T3 OpenAI PDF OCR | P0 | TODO | | |
 | Phase 4 | T4 allergy class map | P1 | TODO | | |
