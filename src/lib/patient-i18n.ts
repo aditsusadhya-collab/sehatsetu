@@ -261,9 +261,10 @@ export const patientEn = {
     unableToGenerateImage: 'Unable to generate QR code',
     qrImageAlt: 'Patient Health QR Code',
     activeTokenHint:
-      'An active QR token exists on file. Click below to generate a fresh QR image if you need a new copy (this revokes the old QR).',
+      'An active QR token exists on file. Click below to revoke it and issue a new QR image (the old QR stops working right away).',
+    rotatedNotice: 'Previous QR token revoked. Your new QR is active now.',
     generating: 'Generating...',
-    rotateButton: 'Rotate & Show New QR',
+    rotateButton: 'Revoke / make a new QR',
     generateButton: 'Generate My QR',
   },
   records: {
@@ -657,9 +658,10 @@ export const patientHi: PatientCopy = {
     unableToGenerateImage: 'QR कोड चित्र नहीं बन सका',
     qrImageAlt: 'मरीज़ का हेल्थ QR कोड',
     activeTokenHint:
-      'फ़ाइल में एक सक्रिय QR कोड मौजूद है। यदि आपको नई प्रति चाहिए तो नया QR बनाने के लिए नीचे दबाएँ (इससे पुराना QR बंद हो जाएगा)।',
+      'फ़ाइल में एक सक्रिय QR कोड मौजूद है। यदि आप पुराना QR बंद करके नया QR बनाना चाहते हैं तो नीचे दबाएँ (पुराना QR अभी से काम करना बंद कर देगा)।',
+    rotatedNotice: 'पिछला QR कोड रद्द कर दिया गया है और नया QR अभी से चालू है।',
     generating: 'बन रहा है...',
-    rotateButton: 'नया QR बनाएँ और दिखाएँ',
+    rotateButton: 'पुराना QR बंद करें / नया QR बनाएँ',
     generateButton: 'मेरा QR बनाएँ',
   },
   records: {

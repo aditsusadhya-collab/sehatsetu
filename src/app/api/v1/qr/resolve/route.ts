@@ -46,11 +46,25 @@ export async function POST(request: Request) {
     .maybeSingle();
 
   if (!patient) {
+    await writeAuditLog({
+      actorId: auth.actor.userId,
+      action: 'patient.qr_resolve_rejected',
+      entity: 'patient',
+      entityId: null,
+      ip: extractClientIp(request),
+    });
     return apiError('QR_NOT_FOUND', 'QR token is invalid or has been revoked', 404, requestId);
   }
 
   const access = await resolveAuthorizedPatient(auth.actor, patient.id);
   if (!access.ok) {
+    await writeAuditLog({
+      actorId: auth.actor.userId,
+      action: 'patient.qr_resolve_forbidden',
+      entity: 'patient',
+      entityId: patient.id,
+      ip: extractClientIp(request),
+    });
     return apiError(access.code, access.message, access.status, requestId);
   }
 

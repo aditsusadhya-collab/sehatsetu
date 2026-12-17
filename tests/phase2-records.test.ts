@@ -266,6 +266,8 @@ import { POST as confirmUpload } from '@/app/api/v1/documents/[id]/confirm/route
 import { GET as getPendingExtractions } from '@/app/api/v1/extractions/pending/route';
 import { PATCH as reviewExtraction } from '@/app/api/v1/extractions/[id]/review/route';
 import { GET as getTimeline } from '@/app/api/v1/patients/[id]/timeline/route';
+import { POST as issuePatientQr } from '@/app/api/v1/patients/[id]/qr/route';
+import { POST as resolveQr } from '@/app/api/v1/qr/resolve/route';
 import { processOutboxBatch } from '@/lib/outbox';
 
 describe('QR token & file signature security', () => {
@@ -761,5 +763,70 @@ describe('Phase 2 Gate: photo upload -> OCR -> review -> verified timeline entry
     expect(confirmJson.ocrFailed).toBe(true);
     expect(state.documents[0]?.status).toBe('failed');
     expect(state.extractions).toHaveLength(0);
+  });
+
+  it('revoking/rotating QR invalidates the old token and writes audit rows on every resolve (T13)', async () => {
+    state.patient.qr_token_hash = null;
+    state.auditLog = [];
+    state.actor.role = 'patient';
+    state.actor.userId = 'user-pat-1';
+
+    const issueRes1 = await issuePatientQr(
+      new Request(`http://localhost:3000/api/v1/patients/${state.patient.id}/qr`, {
+        method: 'POST',
+      }),
+      { params: Promise.resolve({ id: state.patient.id }) }
+    );
+    expect(issueRes1.status).toBe(200);
+    const { token: firstToken } = (await issueRes1.json()) as { token: string };
+
+    // Doctor resolves first token
+    state.actor.role = 'doctor';
+    state.actor.userId = 'user-doc-1';
+    const resolveOk = await resolveQr(
+      new Request('http://localhost:3000/api/v1/qr/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: firstToken }),
+      })
+    );
+    expect(resolveOk.status).toBe(200);
+    expect(state.auditLog.some((a) => a.action === 'patient.qr_resolved')).toBe(true);
+
+    // Patient revokes / makes a new QR
+    state.actor.role = 'patient';
+    state.actor.userId = 'user-pat-1';
+    const issueRes2 = await issuePatientQr(
+      new Request(`http://localhost:3000/api/v1/patients/${state.patient.id}/qr`, {
+        method: 'POST',
+      }),
+      { params: Promise.resolve({ id: state.patient.id }) }
+    );
+    expect(issueRes2.status).toBe(200);
+    const { token: secondToken } = (await issueRes2.json()) as { token: string };
+    expect(secondToken).not.toBe(firstToken);
+
+    // Old token fails and still records an audit log entry
+    state.actor.role = 'doctor';
+    state.actor.userId = 'user-doc-1';
+    const resolveRevoked = await resolveQr(
+      new Request('http://localhost:3000/api/v1/qr/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: firstToken }),
+      })
+    );
+    expect(resolveRevoked.status).toBe(404);
+    expect(state.auditLog.some((a) => a.action === 'patient.qr_resolve_rejected')).toBe(true);
+
+    // New token resolves cleanly
+    const resolveNew = await resolveQr(
+      new Request('http://localhost:3000/api/v1/qr/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: secondToken }),
+      })
+    );
+    expect(resolveNew.status).toBe(200);
   });
 });

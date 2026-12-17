@@ -16,6 +16,7 @@ function PatientQrContent({ language }: { language: Language }) {
   const [loading, setLoading] = useState(true);
   const [issuing, setIssuing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const fetchPatient = useCallback(async () => {
     const errCopy = getPatientCopy(language).qr;
@@ -53,8 +54,10 @@ function PatientQrContent({ language }: { language: Language }) {
 
   async function issueOrRotateQr() {
     if (!patientId) return;
+    const wasIssued = hasQr;
     setIssuing(true);
     setError(null);
+    setNotice(null);
     try {
       const res = await fetch(`/api/v1/patients/${patientId}/qr`, { method: 'POST' });
       const json = await res.json();
@@ -71,6 +74,9 @@ function PatientQrContent({ language }: { language: Language }) {
       setToken(rawToken);
       setQrDataUrl(dataUrl);
       setHasQr(true);
+      if (wasIssued) {
+        setNotice(t.rotatedNotice);
+      }
     } catch {
       setError(t.unableToGenerateImage);
     } finally {
@@ -93,6 +99,11 @@ function PatientQrContent({ language }: { language: Language }) {
       {error && (
         <div className="mb-4 rounded-md border border-status-urgent/30 bg-status-urgent-bg p-3 text-sm text-status-urgent">
           {error}
+        </div>
+      )}
+      {notice && (
+        <div className="mb-4 rounded-md border border-status-ok/30 bg-status-ok-bg p-3 text-sm text-status-ok">
+          {notice}
         </div>
       )}
 
