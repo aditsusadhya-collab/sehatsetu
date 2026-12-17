@@ -3,6 +3,8 @@ import { getTodayIstIso } from '@/lib/date';
 import { explainPharmacyForecast } from '@/lib/ai';
 import {
   computeMedicineForecast,
+  DEFAULT_DEMAND_BUFFER_PCT,
+  DEFAULT_DEMAND_HORIZON_DAYS,
   rankAffordableAlternatives,
   type AffordableAlternative,
   type MedicineCatalogEntry,
@@ -35,8 +37,8 @@ export async function refreshPharmacyForecasts(options: {
   items: ComputedForecastRow[];
   villageShares: Array<{ conditionName: string; patientCount: number; sharePct: number }>;
 }> {
-  const horizonDays = options.horizonDays ?? 30;
-  const bufferPct = options.bufferPct ?? 0.2;
+  const horizonDays = options.horizonDays ?? DEFAULT_DEMAND_HORIZON_DAYS;
+  const bufferPct = options.bufferPct ?? DEFAULT_DEMAND_BUFFER_PCT;
   const admin = createAdminSupabaseClient();
 
   const { data: pharmacy } = await admin

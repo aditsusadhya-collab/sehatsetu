@@ -24,7 +24,7 @@ All demo records are fictional.
 2. Doctor opens `/doctor/alerts` → sees the urgent alert immediately (with immediate Telegram notification and `15 min target` outbox escalation via `/api/v1/jobs/process` if unacknowledged).
 3. Doctor creates a specialist referral; once overdue/missed, Health Worker sees it prioritized in **Referral Follow-up Tasks** (`/health-worker/referrals`) and closes it only after entering an **outcome note**.
 
-## 2:30 – 3:00 | Pharmacy 30-Day Forecast & Security Isolation (Phase 6)
+## 2:30 – 3:00 | Expiry-Aware FEFO Demand Estimate & Security Isolation (Phase 6)
 1. Sign in as Pharmacist (`pharmacist.seed@sehatsetu.example`):
-   - Show `/pharmacy/forecasts`: the new prescription immediately raises `predictedNeed` and `reorderQty` (with FEFO expiry filtering, 20% buffer, cheaper Jan Aushadhi comparisons, and `< 5` privacy protection on village condition shares).
+   - Show `/pharmacy/forecasts` (**Demand estimate**): lead with the FEFO expiry-aware calculation highlighting **units that would expire unused** before consumption, and show how the new prescription immediately raises the prescription-driven demand estimate (active prescriptions + average walk-in use + 20% buffer) and reorder qty (with cheaper Jan Aushadhi comparisons and `< 5` privacy protection on village condition shares).
    - Note that RLS blocks the pharmacist from any clinical patient records.

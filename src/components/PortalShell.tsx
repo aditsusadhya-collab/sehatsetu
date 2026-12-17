@@ -56,7 +56,7 @@ const ROLE_NAV_LINKS: Record<
   pharmacist: [
     { href: '/pharmacy', label: 'Inventory & Dispense', labelHi: 'स्टॉक और वितरण', icon: 'pill' },
     { href: '/pharmacy/expiry', label: 'Expiry', labelHi: 'एक्सपायरी', icon: 'warn' },
-    { href: '/pharmacy/forecasts', label: '30d Forecast', labelHi: '30-दिन पूर्वानुमान', icon: 'clipboard' },
+    { href: '/pharmacy/forecasts', label: 'Demand estimate', labelHi: 'मांग अनुमान', icon: 'clipboard' },
     { href: '/pharmacy/deliveries', label: 'Deliveries', labelHi: 'डिलीवरी', icon: 'truck' },
   ],
   admin: [{ href: '/admin', label: 'Admin', labelHi: 'प्रशासन', icon: 'shield' }],

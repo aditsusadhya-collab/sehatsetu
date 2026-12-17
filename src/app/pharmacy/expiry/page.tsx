@@ -62,7 +62,7 @@ function ExpiryContent() {
             <span>Expiry Tracker</span>
           </h1>
           <p className="text-sm text-muted">
-            Batches expired or expiring within the selected window are excluded from usable forecast stock.
+            Batches expired or expiring within the selected window are excluded from FEFO usable demand-estimate stock.
             {lastUpdatedLabel && (
               <span className="ml-2 font-mono text-xs text-primary-dark tabular-nums">
                 · Last updated: {lastUpdatedLabel}

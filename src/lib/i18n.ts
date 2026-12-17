@@ -36,7 +36,7 @@ export const copy = {
         },
         {
           title: 'Pharmacists & Admin',
-          desc: 'Track batch expiry, dispense medicines, forecast demand, and verify staff.',
+          desc: 'Track batch expiry (FEFO), dispense medicines, compute demand estimates, and verify staff.',
         },
       ],
     },
@@ -84,6 +84,22 @@ export const copy = {
         disclaimer: 'Basic check, demo scope — does not replace clinical judgement',
       },
     },
+    pharmacy: {
+      demandEstimate: {
+        navLabel: 'Demand estimate',
+        title: 'Demand estimate (30-day FEFO)',
+        subtitle: 'Expiry-aware (FEFO) prescription-driven demand estimate',
+        formulaNote:
+          'Active prescription units + average walk-in use, plus a {buffer}% buffer. Stock that will expire before it can be used is not counted.',
+        fefoSummaryTitle: 'Expiry-aware (FEFO) stock summary',
+        expiringUnusedLabel: 'Units that would expire unused',
+        estimatedNeedLabel: 'Demand estimate',
+        usableStockLabel: 'FEFO usable stock',
+        reorderQtyLabel: 'Reorder Qty',
+        safetyBufferLabel: 'Safety Buffer:',
+        summaryBadge: 'Calculation summary',
+      },
+    },
   },
   hi: {
     brand: BRAND.hi,
@@ -119,7 +135,7 @@ export const copy = {
         },
         {
           title: 'फार्मासिस्ट और एडमिन',
-          desc: 'दवा बैच एक्सपायरी, वितरण, मांग पूर्वानुमान और स्टाफ सत्यापन संभालें।',
+          desc: 'दवा बैच एक्सपायरी (FEFO), वितरण, मांग अनुमान और स्टाफ सत्यापन संभालें।',
         },
       ],
     },
@@ -165,6 +181,22 @@ export const copy = {
         verifiedTitle: 'एलर्जी चेतावनी',
         unverifiedPrefix: 'मरीज़ द्वारा बताई गई, सत्यापित नहीं',
         disclaimer: 'बुनियादी जांच, डेमो दायरा — नैदानिक निर्णय का विकल्प नहीं',
+      },
+    },
+    pharmacy: {
+      demandEstimate: {
+        navLabel: 'मांग अनुमान',
+        title: 'मांग अनुमान (30-दिन FEFO)',
+        subtitle: 'एक्सपायरी-जागरूक (FEFO) पर्चा-आधारित मांग अनुमान',
+        formulaNote:
+          'सक्रिय पर्चा इकाइयाँ + औसत वॉक-इन उपयोग, साथ में {buffer}% बफर। उपयोग से पहले समाप्त होने वाला स्टॉक नहीं गिना जाता।',
+        fefoSummaryTitle: 'एक्सपायरी-जागरूक (FEFO) स्टॉक सारांश',
+        expiringUnusedLabel: 'बिना उपयोग समाप्त होने वाली इकाइयाँ',
+        estimatedNeedLabel: 'मांग अनुमान',
+        usableStockLabel: 'FEFO उपयोगी स्टॉक',
+        reorderQtyLabel: 'पुनः ऑर्डर मात्रा',
+        safetyBufferLabel: 'सुरक्षा बफर:',
+        summaryBadge: 'गणना सारांश',
       },
     },
   },

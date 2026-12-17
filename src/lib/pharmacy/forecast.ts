@@ -1,3 +1,9 @@
+import { getTodayIstIso } from '@/lib/date';
+
+export const DEFAULT_DEMAND_HORIZON_DAYS = 30;
+export const DEFAULT_DEMAND_BUFFER_PCT = 0.2;
+export const DEMAND_BUFFER_OPTIONS = [0.1, DEFAULT_DEMAND_BUFFER_PCT, 0.3] as const;
+
 export interface BatchForForecast {
   expiryDate: string; // YYYY-MM-DD
   quantity: number;
@@ -80,8 +86,8 @@ export function computeUsableStockFEFO(
 }
 
 export function computeMedicineForecast(input: ForecastInput): ForecastResult {
-  const horizonDays = input.horizonDays ?? 30;
-  const bufferPct = input.bufferPct ?? 0.2;
+  const horizonDays = input.horizonDays ?? DEFAULT_DEMAND_HORIZON_DAYS;
+  const bufferPct = input.bufferPct ?? DEFAULT_DEMAND_BUFFER_PCT;
   const todayIso = input.todayIso ?? getTodayIstIso();
 
   const predictedNeed = Math.round((input.activeRxUnits + input.avgNonRxUnits) * 100) / 100;
@@ -106,8 +112,6 @@ export function computeMedicineForecast(input: ForecastInput): ForecastResult {
     reorderQty,
   };
 }
-
-import { getTodayIstIso } from '@/lib/date';
 
 export interface MedicineCatalogEntry {
   id: string;
