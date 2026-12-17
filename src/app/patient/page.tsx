@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Icon } from '@/components/Icon';
 import { PortalShell, type CurrentActor } from '@/components/PortalShell';
 import { StatusBadge } from '@/components/StatusBadge';
+import { LIVE_POLLING_INTERVAL_SECONDS } from '@/lib/hooks/useLivePolling';
 
 interface PatientProfile {
   id: string;
@@ -138,7 +139,7 @@ function PatientHomeContent({ actor }: { actor: CurrentActor }) {
         >
           <h2 className="text-lg font-medium text-ink">Add Reading (BP / Sugar)</h2>
           <p className="mt-1 text-sm text-muted">
-            Log readings anytime — urgent readings alert your care team immediately.
+            Log readings anytime — urgent readings appear in the doctor portal within {LIVE_POLLING_INTERVAL_SECONDS} seconds.
           </p>
         </Link>
         <Link

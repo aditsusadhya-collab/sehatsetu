@@ -81,7 +81,7 @@ function PatientQrContent() {
         <StatusBadge tone={hasQr ? 'ok' : 'warn'} label={hasQr ? 'Issued' : 'Not Issued'} />
       </div>
       <p className="mb-4 text-sm text-muted">
-        Your QR holds only a random revocable token—never your name, phone, or medical records. Generating a new QR immediately revokes the previous one.
+        Your QR holds only a random revocable token—never your name, phone, or medical records. Generating a new QR revokes the previous one right away.
       </p>
 
       {loading && <p className="text-sm text-muted">Loading...</p>}

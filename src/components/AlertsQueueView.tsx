@@ -118,7 +118,7 @@ export function AlertsQueueView({
     void fetchAlerts().then(markUpdated);
   }
 
-  const { lastUpdatedLabel, markUpdated } = useLivePolling(fetchAlerts, 15000);
+  const { lastUpdatedLabel, intervalSeconds, markUpdated } = useLivePolling(fetchAlerts);
 
   async function updateAlert(alertId: string, status: 'acknowledged' | 'resolved') {
     setBusyId(alertId);
@@ -159,10 +159,10 @@ export function AlertsQueueView({
             <span>Clinical Alerts</span>
           </h1>
           <p className="text-sm text-muted">
-            Urgent readings and symptoms appear immediately. Unacknowledged urgent alerts target escalation after {DEFAULT_ALERT_ESCALATION_MINUTES} min.
+            Urgent readings and symptoms updates every {intervalSeconds} seconds (shown within {intervalSeconds} seconds). Unacknowledged urgent alerts target escalation after {DEFAULT_ALERT_ESCALATION_MINUTES} min.
             {lastUpdatedLabel && (
               <span className="ml-2 font-mono text-xs text-primary-dark tabular-nums">
-                · Last updated: {lastUpdatedLabel}
+                · Updated {lastUpdatedLabel}
               </span>
             )}
           </p>

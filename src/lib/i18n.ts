@@ -5,7 +5,7 @@ export const copy = {
   en: {
     brand: BRAND.en,
     tagline: 'Rural Continuity of Care — Every 15 Days & Every Day Between',
-    emergencyBanner: 'Emergency? Call 108 (Ambulance) or 112 (National Emergency) immediately.',
+    emergencyBanner: 'Emergency? Call 108 (Ambulance) or 112 (National Emergency) right away.',
     nav: {
       home: 'Home',
       emergency: 'Emergency Numbers',
@@ -68,7 +68,7 @@ export const copy = {
         { number: '104', label: 'State Health Helpline & Medical Advice' },
         { number: '102', label: 'Maternal & Child Health Ambulance' },
       ],
-      warningSignsTitle: 'Call 108 / 112 immediately if you notice:',
+      warningSignsTitle: 'Call 108 / 112 right away if you notice:',
       warningSigns: [
         'Chest pain or tightness',
         'Severe breathlessness',
@@ -104,7 +104,7 @@ export const copy = {
   hi: {
     brand: BRAND.hi,
     tagline: 'ग्रामीण निरंतर स्वास्थ्य सेवा — हर 15 दिन और उसके बीच हर दिन',
-    emergencyBanner: 'आपातकाल? तुरंत 108 (एम्बुलेंस) या 112 (राष्ट्रीय आपातकालीन सेवा) पर कॉल करें।',
+    emergencyBanner: 'आपातकाल? अभी 108 (एम्बुलेंस) या 112 (राष्ट्रीय आपातकालीन सेवा) पर कॉल करें।',
     nav: {
       home: 'होम',
       emergency: 'आपातकालीन नंबर',
@@ -167,7 +167,7 @@ export const copy = {
         { number: '104', label: 'राज्य स्वास्थ्य सलाह हेल्पलाइन' },
         { number: '102', label: 'मातृ एवं शिशु स्वास्थ्य एम्बुलेंस' },
       ],
-      warningSignsTitle: 'इन लक्षणों पर तुरंत 108 / 112 पर कॉल करें:',
+      warningSignsTitle: 'इन लक्षणों पर अभी 108 / 112 पर कॉल करें:',
       warningSigns: [
         'सीने में दर्द या जकड़न',
         'सांस लेने में गंभीर कठिनाई',

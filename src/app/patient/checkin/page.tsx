@@ -135,7 +135,7 @@ function PatientCheckinContent() {
       <div className="rounded-lg border border-status-urgent/40 bg-status-urgent-bg p-4">
         <p className="font-semibold text-status-urgent">
           Urgent symptoms? Call <a href="tel:108" className="underline">108</a> /{' '}
-          <a href="tel:112" className="underline">112</a> immediately.
+          <a href="tel:112" className="underline">112</a> right away.
         </p>
       </div>
 

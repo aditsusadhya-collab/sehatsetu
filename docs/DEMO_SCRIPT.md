@@ -17,14 +17,14 @@ All demo records are fictional.
 1. Sign in as Doctor (`doctor.seed@sehatsetu.example` + TOTP MFA) → open **QR Scan** (`/doctor/scan`) or **Visit Queue** (`/doctor/queue`).
 2. Open the patient summary (`/doctor/patients/[id]`): review the **"Since Last Visit (Last 15 Days)"** panel.
 3. Record encounter and add a medicine matching the patient's recorded allergy (e.g., Amoxicillin for a Penicillin-allergic patient) → show the deterministic class-aware **Allergy Warning** (*basic check, demo scope — does not replace clinical judgement*).
-4. Switch to a lower-cost Jan Aushadhi option (e.g., `Metformin 500 mg ₹0.75 vs ₹3.20 market`) and complete the visit; show it appears immediately on the patient's portal.
+4. Switch to a lower-cost Jan Aushadhi option (e.g., `Metformin 500 mg ₹0.75 vs ₹3.20 market`) and complete the visit; show it appears on the patient's portal (updates every 15 seconds).
 
-## 1:50 – 2:30 | Immediate Urgent BP Alert & Missed Referral Rescue (Phases 4–5)
-1. Patient submits a high BP reading (`188/122`) on `/patient/vitals` → show the immediate **"Call 108 / 112 now"** alert banner.
-2. Doctor opens `/doctor/alerts` → sees the urgent alert immediately (with immediate Telegram notification and `15 min target` outbox escalation via `/api/v1/jobs/process` if unacknowledged).
+## 1:50 – 2:30 | Urgent BP Alert & Missed Referral Rescue (Phases 4–5)
+1. Patient submits a high BP reading (`188/122`) on `/patient/vitals` → show the **"Call 108 / 112 now"** alert banner.
+2. Doctor opens `/doctor/alerts` → sees the urgent alert within 15 seconds (portal updates every 15 seconds via visibility-aware polling, plus Telegram notification and `15 min target` outbox escalation via `/api/v1/jobs/process` if unacknowledged).
 3. Doctor creates a specialist referral; once overdue/missed, Health Worker sees it prioritized in **Referral Follow-up Tasks** (`/health-worker/referrals`) and closes it only after entering an **outcome note**.
 
 ## 2:30 – 3:00 | Expiry-Aware FEFO Demand Estimate & Security Isolation (Phase 6)
 1. Sign in as Pharmacist (`pharmacist.seed@sehatsetu.example`):
-   - Show `/pharmacy/forecasts` (**Demand estimate**): lead with the FEFO expiry-aware calculation highlighting **units that would expire unused** before consumption, and show how the new prescription immediately raises the prescription-driven demand estimate (active prescriptions + average walk-in use + 20% buffer) and reorder qty (with cheaper Jan Aushadhi comparisons and `< 5` privacy protection on village condition shares).
+   - Show `/pharmacy/forecasts` (**Demand estimate**): lead with the FEFO expiry-aware calculation highlighting **units that would expire unused** before consumption, and show how the new prescription updates the prescription-driven demand estimate within 15 seconds (active prescriptions + average walk-in use + 20% buffer) and reorder qty (with cheaper Jan Aushadhi comparisons and `< 5` privacy protection on village condition shares).
    - Note that RLS blocks the pharmacist from any clinical patient records.

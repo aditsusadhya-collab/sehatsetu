@@ -76,7 +76,7 @@ function DemandEstimateContent({ language }: { language: Language }) {
     };
   }, [fetchDemandEstimate]);
 
-  const { lastUpdatedLabel } = useLivePolling(fetchDemandEstimate, 30000);
+  const { lastUpdatedLabel, intervalSeconds } = useLivePolling(fetchDemandEstimate);
   const totalExpiringUnused = items.reduce((sum, item) => sum + item.expiringWastedUnits, 0);
   const totalUsableStock = items.reduce((sum, item) => sum + item.usableStock, 0);
   const bufferPercentDisplay = Math.round(DEFAULT_DEMAND_BUFFER_PCT * 100);
@@ -94,7 +94,7 @@ function DemandEstimateContent({ language }: { language: Language }) {
             {copy.subtitle}
             {lastUpdatedLabel && (
               <span className="ml-2 font-mono text-xs text-primary-dark tabular-nums">
-                · Last updated: {lastUpdatedLabel}
+                · Updated {lastUpdatedLabel} (updates every {intervalSeconds}s)
               </span>
             )}
           </p>

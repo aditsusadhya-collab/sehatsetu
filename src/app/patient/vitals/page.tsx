@@ -47,7 +47,7 @@ function PatientVitalsContent() {
         setVitals((vJson.items ?? []) as VitalRow[]);
       }
     } catch {
-      setError('Network unavailable. If you feel unwell, call 108 or 112 immediately.');
+      setError('Network unavailable. If you feel unwell, call 108 or 112 right away.');
     } finally {
       setLoading(false);
     }
@@ -80,7 +80,7 @@ function PatientVitalsContent() {
     if (isDeviceOffline()) {
       setError(
         getOfflineSubmitErrorMessage(
-          'Call 108 or 112 immediately if you have urgent symptoms or high readings.'
+          'Call 108 or 112 right away if you have urgent symptoms or high readings.'
         )
       );
       setSubmitting(false);
@@ -139,7 +139,7 @@ function PatientVitalsContent() {
     } catch {
       setError(
         getOfflineSubmitErrorMessage(
-          'Call 108 or 112 immediately if you have urgent symptoms or high readings.'
+          'Call 108 or 112 right away if you have urgent symptoms or high readings.'
         )
       );
     } finally {

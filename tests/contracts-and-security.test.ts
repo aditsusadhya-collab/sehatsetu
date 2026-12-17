@@ -15,6 +15,12 @@ import {
   isDeviceOffline,
   OFFLINE_NOT_SAVED_MESSAGE,
 } from '@/lib/i18n';
+import {
+  LIVE_POLLING_INTERVAL_MS,
+  LIVE_POLLING_INTERVAL_SECONDS,
+  startVisibilityAwarePolling,
+  type VisibilityPollingTarget,
+} from '@/lib/hooks/useLivePolling';
 import { GET as healthGet } from '@/app/api/v1/health/route';
 import { buildCspHeader } from '@/lib/csp';
 import { verifySameOrigin, apiError } from '@/lib/security';
@@ -319,7 +325,7 @@ describe('Phase 1 security hardening (CSP, uploads, password policy, production 
     expect(OFFLINE_NOT_SAVED_MESSAGE).toBe(
       'No connection. Your entry was not saved. Try again when you are online.'
     );
-    const vitalsErr = getOfflineSubmitErrorMessage('Call 108 or 112 immediately.');
+    const vitalsErr = getOfflineSubmitErrorMessage('Call 108 or 112 right away.');
     expect(vitalsErr).toContain(OFFLINE_NOT_SAVED_MESSAGE);
     expect(vitalsErr.toLowerCase()).not.toContain('queued');
 
@@ -367,5 +373,104 @@ describe('Phase 1 security hardening (CSP, uploads, password policy, production 
 
     const pitchFacts = readFileSync(join(process.cwd(), 'docs', 'PITCH_FACTS.md'), 'utf8');
     expect(pitchFacts).toContain('Offline queue for vitals and check-ins is the next build');
+  });
+
+  it('pauses polling when tab is hidden and refreshes on visibility using LIVE_POLLING_INTERVAL_MS (T10)', async () => {
+    expect(LIVE_POLLING_INTERVAL_MS).toBe(15_000);
+    expect(LIVE_POLLING_INTERVAL_SECONDS).toBe(15);
+
+    vi.useFakeTimers();
+    try {
+      const listeners = new Set<() => void>();
+      const fakeDoc: VisibilityPollingTarget = {
+        visibilityState: 'visible',
+        addEventListener: (_type, fn) => listeners.add(fn),
+        removeEventListener: (_type, fn) => listeners.delete(fn),
+      };
+      const emitVisibility = (state: 'visible' | 'hidden') => {
+        fakeDoc.visibilityState = state;
+        for (const fn of listeners) fn();
+      };
+
+      const onPoll = vi.fn(async () => undefined);
+      const onSync = vi.fn();
+
+      const stop = startVisibilityAwarePolling({
+        onPoll,
+        targetDocument: fakeDoc,
+        onSync,
+      });
+
+      // Interval equals LIVE_POLLING_INTERVAL_MS
+      await vi.advanceTimersByTimeAsync(LIVE_POLLING_INTERVAL_MS - 1);
+      expect(onPoll).toHaveBeenCalledTimes(0);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(onPoll).toHaveBeenCalledTimes(1);
+      expect(onSync).toHaveBeenCalledTimes(1);
+
+      // Tab hidden: polling pauses
+      emitVisibility('hidden');
+      await vi.advanceTimersByTimeAsync(LIVE_POLLING_INTERVAL_MS * 3);
+      expect(onPoll).toHaveBeenCalledTimes(1);
+
+      // Tab becomes visible again: triggers refresh right away and resumes interval
+      emitVisibility('visible');
+      await Promise.resolve();
+      expect(onPoll).toHaveBeenCalledTimes(2);
+
+      await vi.advanceTimersByTimeAsync(LIVE_POLLING_INTERVAL_MS);
+      expect(onPoll).toHaveBeenCalledTimes(3);
+
+      stop();
+      await vi.advanceTimersByTimeAsync(LIVE_POLLING_INTERVAL_MS * 2);
+      expect(onPoll).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('has no remaining immediately, instantly, or real-time claims in user-facing text and shows Updated label (T10)', () => {
+    function collectFiles(dir: string): string[] {
+      const out: string[] = [];
+      for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry);
+        if (statSync(full).isDirectory()) {
+          out.push(...collectFiles(full));
+        } else if (/\.(ts|tsx|md)$/i.test(entry)) {
+          out.push(full);
+        }
+      }
+      return out;
+    }
+
+    const userFacingFiles = [
+      ...collectFiles(join(process.cwd(), 'src', 'app')),
+      ...collectFiles(join(process.cwd(), 'src', 'components')),
+      join(process.cwd(), 'src', 'lib', 'i18n.ts'),
+      join(process.cwd(), 'README.md'),
+      join(process.cwd(), 'docs', 'DEMO_SCRIPT.md'),
+      join(process.cwd(), 'docs', 'DEPLOY.md'),
+      join(process.cwd(), 'docs', 'PITCH_FACTS.md'),
+    ];
+
+    for (const file of userFacingFiles) {
+      const content = readFileSync(file, 'utf8');
+      expect(content, `Unexpected "immediately" in ${file}`).not.toMatch(/\bimmediately\b/i);
+      expect(content, `Unexpected "instantly" in ${file}`).not.toMatch(/\binstantly\b/i);
+      expect(content, `Unexpected "real-time" in ${file}`).not.toMatch(/\breal[- ]time\b/i);
+    }
+
+    for (const relPath of [
+      'src/components/AlertsQueueView.tsx',
+      'src/components/ReferralsBoardView.tsx',
+      'src/app/pharmacy/deliveries/page.tsx',
+      'src/app/pharmacy/expiry/page.tsx',
+      'src/app/pharmacy/forecasts/page.tsx',
+    ]) {
+      const src = readFileSync(join(process.cwd(), relPath), 'utf8');
+      expect(src).toContain('Updated {lastUpdatedLabel}');
+      expect(src).not.toMatch(/useLivePolling\([^,]+,\s*\d+\)/);
+    }
   });
 });

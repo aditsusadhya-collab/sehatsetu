@@ -51,7 +51,7 @@ function ExpiryContent() {
     };
   }, [fetchExpiring]);
 
-  const { lastUpdatedLabel } = useLivePolling(fetchExpiring, 30000);
+  const { lastUpdatedLabel, intervalSeconds } = useLivePolling(fetchExpiring);
 
   return (
     <div className="space-y-4">
@@ -65,7 +65,7 @@ function ExpiryContent() {
             Batches expired or expiring within the selected window are excluded from FEFO usable demand-estimate stock.
             {lastUpdatedLabel && (
               <span className="ml-2 font-mono text-xs text-primary-dark tabular-nums">
-                · Last updated: {lastUpdatedLabel}
+                · Updated {lastUpdatedLabel} (updates every {intervalSeconds}s)
               </span>
             )}
           </p>
