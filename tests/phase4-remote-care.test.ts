@@ -237,6 +237,13 @@ vi.mock('@/lib/supabase/admin', () => ({
             };
             return upd;
           },
+          upsert: async (row: Record<string, unknown>) => {
+            const rows = getTable(schemaName, table);
+            if (!rows.some((r) => r.idempotency_key && r.idempotency_key === row.idempotency_key)) {
+              rows.push({ id: `out-${rows.length + 1}`, attempts: 0, ...row });
+            }
+            return { error: null };
+          },
         };
         return builder;
       },
@@ -361,8 +368,16 @@ describe('Phase 4 Gate: high BP entry reaches doctor screen and escalates if una
     expect(docAlerts.items[0]?.reason).toContain('188/122');
 
     // 3. If unacknowledged when 15-min escalation job fires, alert status becomes 'escalated'
+    // and an escalated notification job is enqueued
     await processOutboxBatch(10);
     expect(db.alerts[0]?.status).toBe('escalated');
+    expect(
+      db.outbox.some(
+        (j) =>
+          j.event_type === 'alert.notify' &&
+          (j.payload as { event?: string })?.event === 'escalated'
+      )
+    ).toBe(true);
 
     // 4. Doctor resolves the escalated alert with a resolution note
     const alertId = docAlerts.items[0]!.id as string;

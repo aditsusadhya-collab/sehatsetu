@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { authenticateRequest, hasAllowedRole } from '@/lib/auth';
 import { writeAuditLog } from '@/lib/audit';
 import { paginationQuerySchema } from '@/lib/contracts';
+import { parseNotifyAuditMetadata } from '@/lib/notify';
 import { apiError, createRequestId, extractClientIp } from '@/lib/security';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 
@@ -79,6 +80,33 @@ export async function GET(request: Request) {
     return apiError('DB_ERROR', 'Unable to load alerts', 500, requestId);
   }
 
+  const alertIds = (alerts ?? []).map((a) => a.id);
+  const notificationByAlertId = new Map<
+    string,
+    { status: 'sent' | 'failed'; channel: string | null; at: string }
+  >();
+
+  if (alertIds.length > 0) {
+    const { data: notifyLogs } = await admin
+      .schema('ops')
+      .from('audit_log')
+      .select('entity_id, action, ip, at')
+      .eq('entity', 'alert')
+      .in('entity_id', alertIds)
+      .in('action', ['alert.notify.sent', 'alert.notify.failed'])
+      .order('at', { ascending: false });
+
+    for (const log of notifyLogs ?? []) {
+      if (!log.entity_id || notificationByAlertId.has(log.entity_id)) continue;
+      const meta = parseNotifyAuditMetadata(log.ip);
+      notificationByAlertId.set(log.entity_id, {
+        status: log.action === 'alert.notify.sent' ? 'sent' : 'failed',
+        channel: meta.channel,
+        at: log.at,
+      });
+    }
+  }
+
   await writeAuditLog({
     actorId: auth.actor.userId,
     action: 'alerts.viewed',
@@ -100,6 +128,7 @@ export async function GET(request: Request) {
       resolvedAt: a.resolved_at,
       escalatedAt: a.escalated_at,
       createdAt: a.created_at,
+      notification: notificationByAlertId.get(a.id) ?? null,
     })),
     page,
     limit,

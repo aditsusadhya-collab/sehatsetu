@@ -10,6 +10,7 @@ import {
   type EffectiveThreshold,
 } from '@/lib/clinical/alerts';
 import { paginationQuerySchema, recordVitalSchema } from '@/lib/contracts';
+import { enqueueAlertNotifyJob, processOutboxBatch } from '@/lib/outbox';
 import { resolveAuthorizedPatient } from '@/lib/patient-access';
 import { apiError, createRequestId, extractClientIp, verifySameOrigin } from '@/lib/security';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
@@ -194,6 +195,11 @@ export async function POST(request: Request) {
   }
 
   const row = recorded[0]!;
+  if (row.alert_id && row.alert_severity === 'urgent') {
+    await enqueueAlertNotifyJob(row.alert_id, 'created', admin).catch(() => undefined);
+    await processOutboxBatch(5).catch(() => undefined);
+  }
+
   const responseBody = {
     vitalId: row.vital_id,
     alertId: row.alert_id,
