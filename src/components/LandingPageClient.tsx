@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import type { Language } from '@/types/database';
 import { getCopy } from '@/lib/i18n';
+import { DEMO_CONDITION_COUNT, DEMO_SECTOR_COUNT, VISIT_CYCLE_DAYS } from '@/lib/demo-catalog';
 import { Icon, type IconName } from '@/components/Icon';
 import { FadeContent } from '@/components/motion/FadeContent';
 import {
@@ -17,7 +18,17 @@ import { VillageClusterMap } from '@/components/VillageClusterMap';
 
 const ROLE_ICONS: IconName[] = ['user', 'clipboard', 'stethoscope', 'pill'];
 
-export function LandingPageClient({ escalationMinutes }: { escalationMinutes: number }) {
+export function LandingPageClient({
+  escalationMinutes,
+  sectorCount = DEMO_SECTOR_COUNT,
+  visitCycleDays = VISIT_CYCLE_DAYS,
+  conditionCount = DEMO_CONDITION_COUNT,
+}: {
+  escalationMinutes: number;
+  sectorCount?: number;
+  visitCycleDays?: number;
+  conditionCount?: number;
+}) {
   const [lang, setLang] = useState<Language>('en');
   const t = getCopy(lang);
 
@@ -76,41 +87,37 @@ export function LandingPageClient({ escalationMinutes }: { escalationMinutes: nu
         </section>
 
         {/* Real network configuration counters (clearly labelled Demo data) */}
-        <FadeContent duration={0.24}>
-          <section aria-label="Network overview metrics" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-md border border-border bg-surface p-4">
-              <p className="text-xs text-muted">{lang === 'hi' ? 'डेमो सेक्टर' : 'Demo Sectors'}</p>
-              <p className="mt-1 text-2xl text-primary-dark">
-                <MotionStatNumber value={6} />
-              </p>
-            </div>
-            <div className="rounded-md border border-border bg-surface p-4">
-              <p className="text-xs text-muted">{lang === 'hi' ? 'डॉक्टर दौरा चक्र' : 'Doctor Visit Cycle'}</p>
-              <p className="mt-1 text-2xl text-primary-dark">
-                <MotionStatNumber value={15} suffix={lang === 'hi' ? ' दिन' : 'd'} />
-              </p>
-            </div>
-            <div className="rounded-md border border-border bg-surface p-4">
-              <p className="text-xs text-muted">{lang === 'hi' ? 'प्रमुख स्वास्थ्य स्थितियाँ' : 'Key Conditions'}</p>
-              <p className="mt-1 text-2xl text-primary-dark">
-                <MotionStatNumber value={5} />
-              </p>
-            </div>
-            <div className="rounded-md border border-border bg-surface p-4">
-              <p className="text-xs text-muted">{lang === 'hi' ? 'अलर्ट एस्केलेशन' : 'Alert Escalation'}</p>
-              <p className="mt-1 text-lg leading-tight text-status-urgent sm:text-2xl">
-                <MotionStatNumber
-                  value={escalationMinutes}
-                  suffix={lang === 'hi' ? ' मि. लक्ष्य' : ' min target'}
-                />
-              </p>
-            </div>
-          </section>
-        </FadeContent>
+        <section aria-label="Network overview metrics" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-md border border-border bg-surface p-4">
+            <p className="text-xs text-muted">{lang === 'hi' ? 'डेमो सेक्टर' : 'Demo Sectors'}</p>
+            <p className="mt-1 text-2xl text-primary-dark">
+              <MotionStatNumber value={sectorCount} />
+            </p>
+          </div>
+          <div className="rounded-md border border-border bg-surface p-4">
+            <p className="text-xs text-muted">{lang === 'hi' ? 'डॉक्टर दौरा चक्र' : 'Doctor Visit Cycle'}</p>
+            <p className="mt-1 text-2xl text-primary-dark">
+              <MotionStatNumber value={visitCycleDays} suffix={lang === 'hi' ? ' दिन' : 'd'} />
+            </p>
+          </div>
+          <div className="rounded-md border border-border bg-surface p-4">
+            <p className="text-xs text-muted">{lang === 'hi' ? 'प्रमुख स्वास्थ्य स्थितियाँ' : 'Key Conditions'}</p>
+            <p className="mt-1 text-2xl text-primary-dark">
+              <MotionStatNumber value={conditionCount} />
+            </p>
+          </div>
+          <div className="rounded-md border border-border bg-surface p-4">
+            <p className="text-xs text-muted">{lang === 'hi' ? 'अलर्ट एस्केलेशन' : 'Alert Escalation'}</p>
+            <p className="mt-1 text-lg leading-tight text-status-urgent sm:text-2xl">
+              <MotionStatNumber
+                value={escalationMinutes}
+                suffix={lang === 'hi' ? ' मि. लक्ष्य' : ' min target'}
+              />
+            </p>
+          </div>
+        </section>
 
-        <FadeContent duration={0.28} delay={0.05}>
-          <VillageClusterMap lang={lang} />
-        </FadeContent>
+        <VillageClusterMap lang={lang} />
 
         <FadeContent duration={0.28} delay={0.08}>
           <section>

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { useMotionSettings } from '@/components/motion/MotionProvider';
 
@@ -20,14 +20,27 @@ export function FadeContent({
   className?: string;
 }) {
   const { disableMotion } = useMotionSettings();
+  const [mounted, setMounted] = useState(false);
 
-  if (disableMotion) {
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) setMounted(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  void yOffset;
+
+  if (!mounted || disableMotion) {
     return <div className={className}>{children}</div>;
   }
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: yOffset }}
+      initial={false}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.1 }}
       transition={{ duration: Math.min(0.4, Math.max(0.15, duration)), delay, ease: EASE_OUT }}
