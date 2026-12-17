@@ -28,6 +28,8 @@ export function getAlertEscalationMinutes(
   return parseAlertEscalationMinutes(env.ALERT_ESCALATION_MINUTES);
 }
 
+export type VitalType = 'bp' | 'blood_glucose' | 'temperature' | 'spo2' | 'heart_rate' | 'weight';
+
 export interface EffectiveThreshold {
   type: 'bp_systolic' | 'bp_diastolic' | 'blood_glucose';
   urgentLow: number | null;
@@ -36,53 +38,180 @@ export interface EffectiveThreshold {
   watchHigh: number | null;
 }
 
+/**
+ * Single centralized configuration for ALL deterministic vital alert rules.
+ * Every numeric band below is "demo default, pending clinician review" — NOT clinical guidance.
+ */
+export const DEMO_DEFAULT_VITAL_RULES = {
+  bp_systolic: {
+    type: 'bp_systolic' as const,
+    unit: 'mmHg',
+    urgentLow: null as number | null,
+    urgentHigh: 180,
+    watchLow: 90,
+    watchHigh: 140,
+    status: 'demo default, pending clinician review' as const,
+  },
+  bp_diastolic: {
+    type: 'bp_diastolic' as const,
+    unit: 'mmHg',
+    urgentLow: null as number | null,
+    urgentHigh: 120,
+    watchLow: null as number | null,
+    watchHigh: 90,
+    status: 'demo default, pending clinician review' as const,
+  },
+  blood_glucose: {
+    type: 'blood_glucose' as const,
+    unit: 'mg/dL',
+    urgentLow: 70, // strict < 70
+    urgentHigh: 300, // strict > 300
+    watchLow: null as number | null,
+    watchHigh: 200, // strict > 200
+    status: 'demo default, pending clinician review' as const,
+  },
+  spo2: {
+    type: 'spo2' as const,
+    unit: '%',
+    urgentBelow: 92, // < 92% -> urgent
+    watchAtOrBelow: 94, // 92%..94% -> watch
+    status: 'demo default, pending clinician review' as const,
+  },
+  temperature: {
+    type: 'temperature' as const,
+    canonicalUnit: 'C' as const,
+    urgentLowBelowC: 35.0, // < 35.0 C (< 95.0 F) -> urgent hypothermia
+    watchHighAtOrAboveC: 38.0, // >= 38.0 C (>= 100.4 F) -> watch fever
+    urgentHighAtOrAboveC: 39.5, // >= 39.5 C (>= 103.1 F) -> urgent high fever
+    status: 'demo default, pending clinician review' as const,
+  },
+  heart_rate: {
+    type: 'heart_rate' as const,
+    evaluated: false,
+    note: 'Recorded only, no alert rule' as const,
+    status: 'demo default, pending clinician review' as const,
+  },
+  weight: {
+    type: 'weight' as const,
+    evaluated: false,
+    note: 'Recorded only, no alert rule' as const,
+    status: 'demo default, pending clinician review' as const,
+  },
+} as const;
+
+export const RECORDED_ONLY_VITAL_NOTE = 'Recorded only, no alert rule';
+
 export const DEFAULT_URGENT_THRESHOLDS: Record<EffectiveThreshold['type'], EffectiveThreshold> = {
   bp_systolic: {
     type: 'bp_systolic',
-    urgentLow: null,
-    urgentHigh: 180,
-    watchLow: null,
-    watchHigh: null,
+    urgentLow: DEMO_DEFAULT_VITAL_RULES.bp_systolic.urgentLow,
+    urgentHigh: DEMO_DEFAULT_VITAL_RULES.bp_systolic.urgentHigh,
+    watchLow: DEMO_DEFAULT_VITAL_RULES.bp_systolic.watchLow,
+    watchHigh: DEMO_DEFAULT_VITAL_RULES.bp_systolic.watchHigh,
   },
   bp_diastolic: {
     type: 'bp_diastolic',
-    urgentLow: null,
-    urgentHigh: 120,
-    watchLow: null,
-    watchHigh: null,
+    urgentLow: DEMO_DEFAULT_VITAL_RULES.bp_diastolic.urgentLow,
+    urgentHigh: DEMO_DEFAULT_VITAL_RULES.bp_diastolic.urgentHigh,
+    watchLow: DEMO_DEFAULT_VITAL_RULES.bp_diastolic.watchLow,
+    watchHigh: DEMO_DEFAULT_VITAL_RULES.bp_diastolic.watchHigh,
   },
   blood_glucose: {
     type: 'blood_glucose',
-    urgentLow: 70,
-    urgentHigh: 300,
-    watchLow: null,
-    watchHigh: null,
+    urgentLow: DEMO_DEFAULT_VITAL_RULES.blood_glucose.urgentLow,
+    urgentHigh: DEMO_DEFAULT_VITAL_RULES.blood_glucose.urgentHigh,
+    watchLow: DEMO_DEFAULT_VITAL_RULES.blood_glucose.watchLow,
+    watchHigh: DEMO_DEFAULT_VITAL_RULES.blood_glucose.watchHigh,
   },
 };
+
+export interface DbThresholdRow {
+  type: EffectiveThreshold['type'];
+  urgent_low: number | null;
+  urgent_high: number | null;
+  watch_low: number | null;
+  watch_high: number | null;
+}
+
+/**
+ * Merges DB thresholds cleanly: code defaults -> global DB defaults -> per-patient doctor overrides.
+ * Non-null fields on higher-precedence layers override lower layers without dropping default watch bands.
+ */
+export function buildEffectiveThresholdMap(
+  globalRows: DbThresholdRow[],
+  customRows: DbThresholdRow[]
+): Map<string, EffectiveThreshold> {
+  const map = new Map<string, EffectiveThreshold>(Object.entries(DEFAULT_URGENT_THRESHOLDS));
+  for (const rows of [globalRows, customRows]) {
+    for (const row of rows) {
+      const base = map.get(row.type);
+      if (!base) continue;
+      map.set(row.type, {
+        type: base.type,
+        urgentLow: row.urgent_low ?? base.urgentLow,
+        urgentHigh: row.urgent_high ?? base.urgentHigh,
+        watchLow: row.watch_low ?? base.watchLow,
+        watchHigh: row.watch_high ?? base.watchHigh,
+      });
+    }
+  }
+  return map;
+}
+
+export function normalizeTemperatureToCelsius(
+  value: number,
+  unit?: string | null
+): { celsius: number; sourceUnit: 'C' | 'F' } {
+  const norm = (unit ?? '').trim().toLowerCase();
+  let sourceUnit: 'C' | 'F';
+  if (norm.includes('c')) {
+    sourceUnit = 'C';
+  } else if (norm.includes('f')) {
+    sourceUnit = 'F';
+  } else {
+    // Fallback heuristic if unit omitted: >= 80 is Fahrenheit, < 80 is Celsius
+    sourceUnit = value >= 80 ? 'F' : 'C';
+  }
+
+  const rawCelsius = sourceUnit === 'F' ? ((value - 32) * 5) / 9 : value;
+  const celsius = Math.round(rawCelsius * 100) / 100;
+  return { celsius, sourceUnit };
+}
 
 export interface VitalAlertEvaluation {
   severity: 'watch' | 'urgent' | null;
   reason: string | null;
   callEmergency: boolean;
+  evaluated: boolean;
+  evaluationNote: string;
 }
 
 export interface VitalCheckInput {
-  type: 'bp' | 'blood_glucose' | 'temperature' | 'spo2' | 'heart_rate' | 'weight';
+  type: VitalType;
   systolic?: number | null;
   diastolic?: number | null;
   value?: number | null;
+  unit?: string | null;
 }
 
 /**
  * Deterministic vital evaluation. Never uses an LLM.
- * Demo defaults (editable per patient by doctor):
- * - BP urgent if systolic >= 180 or diastolic >= 120
- * - Blood glucose urgent if < 70 or > 300 mg/dL
+ * All default bands come from DEMO_DEFAULT_VITAL_RULES ("demo default, pending clinician review").
  */
 export function evaluateVitalAlert(
   vital: VitalCheckInput,
-  thresholds: Map<string, EffectiveThreshold>
+  thresholds: Map<string, EffectiveThreshold> = new Map(Object.entries(DEFAULT_URGENT_THRESHOLDS))
 ): VitalAlertEvaluation {
+  if (vital.type === 'heart_rate' || vital.type === 'weight') {
+    return {
+      severity: null,
+      reason: null,
+      callEmergency: false,
+      evaluated: false,
+      evaluationNote: RECORDED_ONLY_VITAL_NOTE,
+    };
+  }
+
   if (vital.type === 'bp') {
     const sysRule = thresholds.get('bp_systolic') ?? DEFAULT_URGENT_THRESHOLDS.bp_systolic;
     const diaRule = thresholds.get('bp_diastolic') ?? DEFAULT_URGENT_THRESHOLDS.bp_diastolic;
@@ -101,6 +230,8 @@ export function evaluateVitalAlert(
         severity: 'urgent',
         reason: `Urgent blood pressure reading: ${vital.systolic ?? '-'}/${vital.diastolic ?? '-'} mmHg`,
         callEmergency: true,
+        evaluated: true,
+        evaluationNote: 'Evaluated against demo default, pending clinician review rules',
       };
     }
 
@@ -116,8 +247,10 @@ export function evaluateVitalAlert(
     if (sysWatch || diaWatch) {
       return {
         severity: 'watch',
-        reason: `Elevated blood pressure reading: ${vital.systolic ?? '-'}/${vital.diastolic ?? '-'} mmHg`,
+        reason: `Watch blood pressure reading: ${vital.systolic ?? '-'}/${vital.diastolic ?? '-'} mmHg`,
         callEmergency: false,
+        evaluated: true,
+        evaluationNote: 'Evaluated against demo default, pending clinician review rules',
       };
     }
   }
@@ -132,6 +265,8 @@ export function evaluateVitalAlert(
         severity: 'urgent',
         reason: `Urgent blood glucose reading: ${vital.value} mg/dL`,
         callEmergency: true,
+        evaluated: true,
+        evaluationNote: 'Evaluated against demo default, pending clinician review rules',
       };
     }
 
@@ -141,13 +276,70 @@ export function evaluateVitalAlert(
     ) {
       return {
         severity: 'watch',
-        reason: `Out-of-range blood glucose reading: ${vital.value} mg/dL`,
+        reason: `Watch blood glucose reading: ${vital.value} mg/dL`,
         callEmergency: false,
+        evaluated: true,
+        evaluationNote: 'Evaluated against demo default, pending clinician review rules',
       };
     }
   }
 
-  return { severity: null, reason: null, callEmergency: false };
+  if (vital.type === 'spo2' && vital.value != null) {
+    const rule = DEMO_DEFAULT_VITAL_RULES.spo2;
+    if (vital.value < rule.urgentBelow) {
+      return {
+        severity: 'urgent',
+        reason: `Urgent low oxygen saturation (SpO2): ${vital.value}%`,
+        callEmergency: true,
+        evaluated: true,
+        evaluationNote: 'Evaluated against demo default, pending clinician review rules',
+      };
+    }
+    if (vital.value <= rule.watchAtOrBelow) {
+      return {
+        severity: 'watch',
+        reason: `Watch oxygen saturation (SpO2): ${vital.value}%`,
+        callEmergency: false,
+        evaluated: true,
+        evaluationNote: 'Evaluated against demo default, pending clinician review rules',
+      };
+    }
+  }
+
+  if (vital.type === 'temperature' && vital.value != null) {
+    const rule = DEMO_DEFAULT_VITAL_RULES.temperature;
+    const { celsius, sourceUnit } = normalizeTemperatureToCelsius(vital.value, vital.unit);
+    const fahrenheit = Math.round(((celsius * 9) / 5 + 32) * 10) / 10;
+    const readingLabel =
+      sourceUnit === 'F' ? `${vital.value} °F (${celsius} °C)` : `${celsius} °C (${fahrenheit} °F)`;
+
+    if (celsius >= rule.urgentHighAtOrAboveC || celsius < rule.urgentLowBelowC) {
+      return {
+        severity: 'urgent',
+        reason: `Urgent temperature reading: ${readingLabel}`,
+        callEmergency: true,
+        evaluated: true,
+        evaluationNote: 'Evaluated against demo default, pending clinician review rules',
+      };
+    }
+    if (celsius >= rule.watchHighAtOrAboveC) {
+      return {
+        severity: 'watch',
+        reason: `Watch fever temperature reading: ${readingLabel}`,
+        callEmergency: false,
+        evaluated: true,
+        evaluationNote: 'Evaluated against demo default, pending clinician review rules',
+      };
+    }
+  }
+
+  return {
+    severity: null,
+    reason: null,
+    callEmergency: false,
+    evaluated: true,
+    evaluationNote: 'Evaluated against demo default, pending clinician review rules',
+  };
 }
 
 export const URGENT_SYMPTOMS = [

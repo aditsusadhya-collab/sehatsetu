@@ -14,6 +14,7 @@ import {
   formatAllergyWarningText,
   formatUnverifiedAllergyNoticeText,
 } from '@/lib/clinical/allergy-check';
+import { RECORDED_ONLY_VITAL_NOTE } from '@/lib/clinical/alerts';
 
 interface MedicineOption {
   id: string;
@@ -479,6 +480,9 @@ function DoctorPatientWorkspace({
                   {v.type === 'bp'
                     ? `BP ${v.systolic}/${v.diastolic} ${v.unit}`
                     : `${v.type} ${v.value} ${v.unit}`}{' '}
+                  {(v.type === 'heart_rate' || v.type === 'weight') && (
+                    <span className="text-xs text-muted">({RECORDED_ONLY_VITAL_NOTE}) </span>
+                  )}
                   <span className="text-xs text-muted">
                     ({new Date(v.measured_at).toLocaleString()})
                   </span>

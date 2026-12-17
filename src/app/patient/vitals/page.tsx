@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { PortalShell } from '@/components/PortalShell';
 import { StatusBadge } from '@/components/StatusBadge';
+import { RECORDED_ONLY_VITAL_NOTE, type VitalType } from '@/lib/clinical/alerts';
 
 interface VitalRow {
   id: string;
@@ -18,7 +19,8 @@ function PatientVitalsContent() {
   const [patientId, setPatientId] = useState<string | null>(null);
   const [vitals, setVitals] = useState<VitalRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [vitalType, setVitalType] = useState<'bp' | 'blood_glucose' | 'temperature' | 'spo2'>('bp');
+  const [vitalType, setVitalType] = useState<VitalType>('bp');
+  const [tempUnit, setTempUnit] = useState<'F' | 'C'>('F');
   const [systolic, setSystolic] = useState('');
   const [diastolic, setDiastolic] = useState('');
   const [value, setValue] = useState('');
@@ -80,8 +82,12 @@ function PatientVitalsContent() {
         : vitalType === 'blood_glucose'
         ? 'mg/dL'
         : vitalType === 'temperature'
-        ? 'F'
-        : '%';
+        ? tempUnit
+        : vitalType === 'spo2'
+        ? '%'
+        : vitalType === 'heart_rate'
+        ? 'bpm'
+        : 'kg';
 
     try {
       const res = await fetch('/api/v1/vitals', {
@@ -108,6 +114,10 @@ function PatientVitalsContent() {
         setUrgentBanner(
           `${json.emergencyMessage ?? 'Call 108 / 112 now'} — ${json.reason ?? 'Urgent reading detected'}. Your health worker and doctor have been alerted.`
         );
+      } else if (json.severity === 'watch') {
+        setSuccess(`Watch alert raised: ${json.reason ?? 'Monitoring notice recorded'}.`);
+      } else if (json.evaluated === false) {
+        setSuccess(`Reading saved (${json.evaluationNote ?? RECORDED_ONLY_VITAL_NOTE}).`);
       } else {
         setSuccess('Reading recorded safely.');
       }
@@ -131,7 +141,7 @@ function PatientVitalsContent() {
           <a href="tel:112" className="underline">112</a> now.
         </p>
         <p className="text-xs text-ink">
-          Urgent thresholds: BP &ge; 180/120 mmHg · Blood glucose &lt; 70 or &gt; 300 mg/dL.
+          Urgent thresholds (demo default, pending clinician review): BP &ge; 180/120 mmHg · Glucose &lt; 70 or &gt; 300 mg/dL · SpO2 &lt; 92% · Temp &ge; 39.5 &deg;C (103.1 &deg;F).
         </p>
       </div>
 
@@ -166,15 +176,37 @@ function PatientVitalsContent() {
           <select
             id="vital-type"
             value={vitalType}
-            onChange={(e) => setVitalType(e.target.value as 'bp' | 'blood_glucose' | 'temperature' | 'spo2')}
+            onChange={(e) => setVitalType(e.target.value as VitalType)}
             className="min-h-11 w-full rounded-md border border-border bg-surface px-3 text-base text-ink"
           >
             <option value="bp">Blood Pressure (mmHg)</option>
             <option value="blood_glucose">Blood Glucose (mg/dL)</option>
-            <option value="temperature">Temperature (F)</option>
+            <option value="temperature">Temperature (&deg;F / &deg;C)</option>
             <option value="spo2">Oxygen SpO2 (%)</option>
+            <option value="heart_rate">Heart Rate (bpm) — {RECORDED_ONLY_VITAL_NOTE}</option>
+            <option value="weight">Weight (kg) — {RECORDED_ONLY_VITAL_NOTE}</option>
           </select>
+          {(vitalType === 'heart_rate' || vitalType === 'weight') && (
+            <p className="mt-1 text-xs text-muted">{RECORDED_ONLY_VITAL_NOTE}</p>
+          )}
         </div>
+
+        {vitalType === 'temperature' && (
+          <div>
+            <label htmlFor="temp-unit" className="mb-1 block text-sm font-medium text-ink">
+              Temperature Unit
+            </label>
+            <select
+              id="temp-unit"
+              value={tempUnit}
+              onChange={(e) => setTempUnit(e.target.value as 'F' | 'C')}
+              className="min-h-11 w-full rounded-md border border-border bg-surface px-3 text-base text-ink"
+            >
+              <option value="F">Fahrenheit (&deg;F)</option>
+              <option value="C">Celsius (&deg;C)</option>
+            </select>
+          </div>
+        )}
 
         {vitalType === 'bp' ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -250,11 +282,16 @@ function PatientVitalsContent() {
         ) : (
           vitals.map((v) => (
             <div key={v.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface p-4">
-              <span className="font-medium text-ink">
-                {v.type === 'bp'
-                  ? `BP: ${v.systolic}/${v.diastolic} ${v.unit}`
-                  : `${v.type}: ${v.value} ${v.unit}`}
-              </span>
+              <div>
+                <span className="font-medium text-ink">
+                  {v.type === 'bp'
+                    ? `BP: ${v.systolic}/${v.diastolic} ${v.unit}`
+                    : `${v.type}: ${v.value} ${v.unit}`}
+                </span>
+                {(v.type === 'heart_rate' || v.type === 'weight') && (
+                  <p className="text-xs text-muted">{RECORDED_ONLY_VITAL_NOTE}</p>
+                )}
+              </div>
               <span className="text-xs text-muted">{new Date(v.measuredAt).toLocaleString()}</span>
             </div>
           ))

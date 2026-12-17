@@ -373,11 +373,11 @@ async function seed() {
     }
   }
 
-  // 5. Global deterministic thresholds (Section 7 defaults only)
+  // 5. Global deterministic thresholds (demo default, pending clinician review)
   const defaultThresholds = [
-    { type: 'bp_systolic' as const, urgent_high: 180, urgent_low: null, watch_high: null, watch_low: null },
-    { type: 'bp_diastolic' as const, urgent_high: 120, urgent_low: null, watch_high: null, watch_low: null },
-    { type: 'blood_glucose' as const, urgent_high: 300, urgent_low: 70, watch_high: null, watch_low: null },
+    { type: 'bp_systolic' as const, urgent_high: 180, urgent_low: null, watch_high: 140, watch_low: 90 },
+    { type: 'bp_diastolic' as const, urgent_high: 120, urgent_low: null, watch_high: 90, watch_low: null },
+    { type: 'blood_glucose' as const, urgent_high: 300, urgent_low: 70, watch_high: 200, watch_low: null },
   ];
 
   for (const th of defaultThresholds) {

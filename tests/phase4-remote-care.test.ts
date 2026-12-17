@@ -1,8 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
+  buildEffectiveThresholdMap,
   DEFAULT_URGENT_THRESHOLDS,
+  DEMO_DEFAULT_VITAL_RULES,
   detectUrgentSymptoms,
   evaluateVitalAlert,
+  normalizeTemperatureToCelsius,
+  RECORDED_ONLY_VITAL_NOTE,
   type EffectiveThreshold,
 } from '@/lib/clinical/alerts';
 
@@ -304,6 +308,77 @@ describe('Deterministic vital & symptom alert rules', () => {
     expect(evaluateVitalAlert({ type: 'bp', systolic: 168, diastolic: 85 }, custom).severity).toBe('urgent');
   });
 
+  it('evaluates BP and glucose watch bands and boundary values accurately', () => {
+    const defaults = new Map<string, EffectiveThreshold>(Object.entries(DEFAULT_URGENT_THRESHOLDS));
+    expect(DEMO_DEFAULT_VITAL_RULES.bp_systolic.status).toBe('demo default, pending clinician review');
+
+    // BP boundaries: normal 91-139 / <90, watch <=90 or 140-179 / 90-119, urgent >=180 / >=120
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 91, diastolic: 70 }, defaults).severity).toBeNull();
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 139, diastolic: 89 }, defaults).severity).toBeNull();
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 90, diastolic: 70 }, defaults).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 140, diastolic: 85 }, defaults).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 120, diastolic: 90 }, defaults).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 179, diastolic: 119 }, defaults).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 180, diastolic: 119 }, defaults).severity).toBe('urgent');
+
+    // Glucose boundaries: <70 urgent, 70..200 normal, 201..300 watch, >300 urgent
+    expect(evaluateVitalAlert({ type: 'blood_glucose', value: 69 }, defaults).severity).toBe('urgent');
+    expect(evaluateVitalAlert({ type: 'blood_glucose', value: 70 }, defaults).severity).toBeNull();
+    expect(evaluateVitalAlert({ type: 'blood_glucose', value: 200 }, defaults).severity).toBeNull();
+    expect(evaluateVitalAlert({ type: 'blood_glucose', value: 201 }, defaults).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'blood_glucose', value: 300 }, defaults).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'blood_glucose', value: 301 }, defaults).severity).toBe('urgent');
+  });
+
+  it('evaluates SpO2 and temperature (Celsius and Fahrenheit) boundaries and marks heart_rate/weight recorded-only', () => {
+    // SpO2: <92 urgent, 92..94 watch, >=95 normal
+    expect(evaluateVitalAlert({ type: 'spo2', value: 90, unit: '%' }).severity).toBe('urgent');
+    expect(evaluateVitalAlert({ type: 'spo2', value: 90, unit: '%' }).callEmergency).toBe(true);
+    expect(evaluateVitalAlert({ type: 'spo2', value: 91.9, unit: '%' }).severity).toBe('urgent');
+    expect(evaluateVitalAlert({ type: 'spo2', value: 92, unit: '%' }).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'spo2', value: 94, unit: '%' }).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'spo2', value: 95, unit: '%' }).severity).toBeNull();
+
+    // Temperature unit conversion (F and C)
+    expect(normalizeTemperatureToCelsius(100.4, 'F').celsius).toBe(38);
+    expect(normalizeTemperatureToCelsius(103.1, 'F').celsius).toBe(39.5);
+    expect(evaluateVitalAlert({ type: 'temperature', value: 34.9, unit: 'C' }).severity).toBe('urgent');
+    expect(evaluateVitalAlert({ type: 'temperature', value: 35.0, unit: 'C' }).severity).toBeNull();
+    expect(evaluateVitalAlert({ type: 'temperature', value: 37.9, unit: 'C' }).severity).toBeNull();
+    expect(evaluateVitalAlert({ type: 'temperature', value: 38.0, unit: 'C' }).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'temperature', value: 39.4, unit: 'C' }).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'temperature', value: 39.5, unit: 'C' }).severity).toBe('urgent');
+
+    expect(evaluateVitalAlert({ type: 'temperature', value: 94.9, unit: 'F' }).severity).toBe('urgent');
+    expect(evaluateVitalAlert({ type: 'temperature', value: 95.0, unit: 'F' }).severity).toBeNull();
+    expect(evaluateVitalAlert({ type: 'temperature', value: 100.3, unit: 'F' }).severity).toBeNull();
+    expect(evaluateVitalAlert({ type: 'temperature', value: 100.4, unit: 'F' }).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'temperature', value: 103.0, unit: 'F' }).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'temperature', value: 103.1, unit: 'F' }).severity).toBe('urgent');
+
+    // Recorded-only vitals produce no alert and explicit evaluationNote
+    const hr = evaluateVitalAlert({ type: 'heart_rate', value: 120, unit: 'bpm' });
+    expect(hr.severity).toBeNull();
+    expect(hr.evaluated).toBe(false);
+    expect(hr.evaluationNote).toBe(RECORDED_ONLY_VITAL_NOTE);
+
+    const wt = evaluateVitalAlert({ type: 'weight', value: 60, unit: 'kg' });
+    expect(wt.severity).toBeNull();
+    expect(wt.evaluated).toBe(false);
+    expect(wt.evaluationNote).toBe(RECORDED_ONLY_VITAL_NOTE);
+  });
+
+  it('respects threshold override precedence (per-patient > global DB > code defaults)', () => {
+    const merged = buildEffectiveThresholdMap(
+      [{ type: 'bp_systolic', urgent_low: null, urgent_high: 180, watch_low: null, watch_high: null }],
+      [{ type: 'bp_systolic', urgent_low: null, urgent_high: 165, watch_low: null, watch_high: 130 }]
+    );
+    expect(merged.get('bp_systolic')?.watchHigh).toBe(130);
+    expect(merged.get('bp_systolic')?.urgentHigh).toBe(165);
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 135, diastolic: 80 }, merged).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 166, diastolic: 80 }, merged).severity).toBe('urgent');
+  });
+
   it('detects urgent check-in symptoms deterministically', () => {
     expect(detectUrgentSymptoms(['chest pain'], '')).toEqual(['chest pain']);
     expect(detectUrgentSymptoms([], 'Feeling severe breathlessness today')).toEqual(['breathlessness']);
@@ -454,5 +529,62 @@ describe('Phase 4 Gate: high BP entry reaches doctor screen and escalates if una
     expect(db.outbox.some((j) => j.event_type === 'checkin.summarize')).toBe(true);
     expect(db.outbox.some((j) => j.event_type === 'alert.notify' && j.status === 'done')).toBe(true);
     expect(db.outbox.some((j) => j.event_type === 'alert.escalate' && j.status === 'pending')).toBe(true);
+  });
+
+  it('evaluates SpO2 90 (urgent), temperature watch band (watch), and heart_rate (recorded only) through POST /api/v1/vitals', async () => {
+    const spo2Res = await postVital(
+      new Request('http://localhost:3000/api/v1/vitals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          patientId: PATIENT_ID,
+          type: 'spo2',
+          value: 90,
+          unit: '%',
+        }),
+      })
+    );
+    expect(spo2Res.status).toBe(201);
+    const spo2Json = await spo2Res.json();
+    expect(spo2Json.severity).toBe('urgent');
+    expect(spo2Json.callEmergency).toBe(true);
+    expect(spo2Json.evaluated).toBe(true);
+
+    const tempRes = await postVital(
+      new Request('http://localhost:3000/api/v1/vitals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          patientId: PATIENT_ID,
+          type: 'temperature',
+          value: 101.2,
+          unit: 'F',
+        }),
+      })
+    );
+    expect(tempRes.status).toBe(201);
+    const tempJson = await tempRes.json();
+    expect(tempJson.severity).toBe('watch');
+    expect(tempJson.callEmergency).toBe(false);
+    expect(tempJson.evaluated).toBe(true);
+
+    const hrRes = await postVital(
+      new Request('http://localhost:3000/api/v1/vitals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          patientId: PATIENT_ID,
+          type: 'heart_rate',
+          value: 95,
+          unit: 'bpm',
+        }),
+      })
+    );
+    expect(hrRes.status).toBe(201);
+    const hrJson = await hrRes.json();
+    expect(hrJson.severity).toBeNull();
+    expect(hrJson.evaluated).toBe(false);
+    expect(hrJson.evaluationNote).toBe(RECORDED_ONLY_VITAL_NOTE);
+    expect(db.alerts).toHaveLength(2);
   });
 });
