@@ -60,3 +60,11 @@ See [docs/DEMO_ACCOUNTS.md](DEMO_ACCOUNTS.md) for the full 13-account roster (`@
 2. Set browser zoom to **110–125%** so dense medical labels stay crisp on the projector.
 3. **5 minutes before stage time**, open every role once (`GET` warm-up) so serverless cold starts are gone.
 4. Keep Telegram Desktop or phone notifications visible for the urgent-alert step, plus a **90-second pre-recorded backup video** ready locally in case venue Wi-Fi drops.
+
+## 5. Spotlight Patient: Adreesha Das (`SS-KSP-0003`, Kishanpur)
+
+- **Who she is**: Fictional patient in Sector 1 — Kishanpur (`adreesha.patient@sehatsafe.example`), linked to **Dr. Anil Verma** (`doctor-a`, General Medicine) and health worker **Savita**, with a per-patient systolic low-BP override (`watch <= 90`, `urgent <= 80` mmHg — *demo values, pending clinician review*) and a consent-gated Psychiatry referral.
+- **Screens to show**:
+  1. **BP Trend**: Sign in as `doctor-a` (`Dr. Anil Verma`) → open [Patient Record](http://localhost:3000/doctor/patients/20000000-0000-4000-8000-000000000103) (`/doctor/patients/20000000-0000-4000-8000-000000000103`) to show the 15-day downward BP trend (`98/62` → `88/56` → `80/52` mmHg) and encounter note.
+  2. **Low-BP Urgent Alert**: Open `/doctor/alerts` (`/doctor/queue`) showing the active urgent `80/52 mmHg` low-BP alert triggered by her doctor's override.
+  3. **Psychiatry Referral**: Open `/doctor/referrals` (or `/health-worker/referrals`) showing the `booked` referral to `District Mental Health Clinic (demo)` (*"Low mood, poor sleep, needs specialist assessment"*).

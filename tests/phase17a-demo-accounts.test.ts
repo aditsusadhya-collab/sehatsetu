@@ -15,6 +15,7 @@ const {
   mockGetAal,
   mockUserMaybeSingle,
   mockStaffMaybeSingle,
+  mockPatientMaybeSingle,
   mockWriteAuditLog,
 } = vi.hoisted(() => ({
   sessionState: {
@@ -35,6 +36,7 @@ const {
   mockGetAal: vi.fn(),
   mockUserMaybeSingle: vi.fn(),
   mockStaffMaybeSingle: vi.fn(),
+  mockPatientMaybeSingle: vi.fn(),
   mockWriteAuditLog: vi.fn(),
 }));
 
@@ -60,7 +62,12 @@ vi.mock('@/lib/supabase/admin', () => ({
       from: (table: string) => ({
         select: () => ({
           eq: () => ({
-            maybeSingle: table === 'staff' ? mockStaffMaybeSingle : mockUserMaybeSingle,
+            maybeSingle:
+              table === 'staff'
+                ? mockStaffMaybeSingle
+                : table === 'patients'
+                ? mockPatientMaybeSingle
+                : mockUserMaybeSingle,
           }),
         }),
       }),
@@ -74,6 +81,7 @@ vi.mock('@/lib/audit', () => ({
 
 import { authenticateRequest } from '@/lib/auth';
 import { POST as demoLoginPost } from '@/app/api/v1/auth/demo-login/route';
+import { buildEffectiveThresholdMap, evaluateVitalAlert } from '@/lib/clinical/alerts';
 import {
   DEMO_ACCOUNTS,
   getSafeDemoAccountsForUi,
@@ -85,6 +93,7 @@ import {
   extractTargetProjectHost,
   hasConfirmDemoDbFlag,
 } from '@/lib/demo-seed-data';
+import { resolveAuthorizedPatient } from '@/lib/patient-access';
 import { resetRateLimitMemoryForTests } from '@/lib/rate-limit';
 import { generateTotpCode } from '@/lib/totp';
 
@@ -345,6 +354,108 @@ describe('Phase 17-A: Demo Accounts & One-Click Demo Login', () => {
     // Docs/DEMO_ACCOUNTS.md contains zero secrets or TOTP values
     const demoAccountsDoc = readFileSync(join(process.cwd(), 'docs', 'DEMO_ACCOUNTS.md'), 'utf8');
     expect(demoAccountsDoc).toContain('SS-RMP-0001');
+    expect(demoAccountsDoc).toContain('Adreesha Das');
+    expect(demoAccountsDoc).not.toContain('Sunita Yadav');
     expect(demoAccountsDoc).not.toContain(TEST_TOTP_SECRET);
+  });
+
+  it('honours Adreesha Das per-patient low-BP threshold override across boundary values 81, 80, and 79', () => {
+    const thresholds = buildEffectiveThresholdMap([], [
+      {
+        type: 'bp_systolic',
+        urgent_low: 80,
+        urgent_high: null,
+        watch_low: 90,
+        watch_high: null,
+      },
+    ]);
+
+    const eval81 = evaluateVitalAlert({ type: 'bp', systolic: 81, diastolic: 54 }, thresholds);
+    expect(eval81.severity).toBe('watch');
+
+    const eval80 = evaluateVitalAlert({ type: 'bp', systolic: 80, diastolic: 52 }, thresholds);
+    expect(eval80.severity).toBe('urgent');
+    expect(eval80.reason).toContain('80/52');
+
+    const eval79 = evaluateVitalAlert({ type: 'bp', systolic: 79, diastolic: 50 }, thresholds);
+    expect(eval79.severity).toBe('urgent');
+
+    const eval91 = evaluateVitalAlert({ type: 'bp', systolic: 91, diastolic: 60 }, thresholds);
+    expect(eval91.severity).toBeNull();
+
+    // Without her override, global defaults alone do NOT raise an urgent low-BP alert at 80
+    const globalOnly = buildEffectiveThresholdMap([], []);
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 80, diastolic: 52 }, globalOnly).severity).toBe('watch');
+  });
+
+  it('blocks unlinked demo clinicians from Adreesha Das while allowing linked S-1 Kishanpur clinicians', async () => {
+    const adreesha = DEMO_ACCOUNTS.find((a) => a.accountKey === 'patient-adreesha');
+    expect(adreesha).toBeDefined();
+    expect(adreesha!.name).toBe('Adreesha Das');
+    expect(adreesha!.email).toBe('adreesha.patient@sehatsafe.example');
+    expect(adreesha!.patientCode).toBe('SS-KSP-0003');
+    expect(adreesha!.deterministicPatientId).toBe('20000000-0000-4000-8000-000000000103');
+    expect(DEMO_ACCOUNTS.some((a) => a.name.includes('Sunita Yadav'))).toBe(false);
+
+    mockPatientMaybeSingle.mockResolvedValue({
+      data: {
+        id: '20000000-0000-4000-8000-000000000103',
+        user_id: 'user-adreesha',
+        village_id: 'village-s1-kishanpur',
+        full_name: 'Adreesha Das',
+      },
+      error: null,
+    });
+
+    // Doctor C (Devipur/Rampur) is NOT assigned Kishanpur S-1 -> 403 FORBIDDEN_VILLAGE
+    const unlinkedDoctorRes = await resolveAuthorizedPatient(
+      {
+        authId: 'auth-doc-c',
+        userId: 'user-doc-c',
+        role: 'doctor',
+        status: 'active',
+        fullName: 'Dr. Imran Sheikh',
+        language: 'en',
+        villageIds: ['village-s5-devipur', 'village-s6-rampur'],
+        staffVerifiedAt: '2026-12-01T00:00:00Z',
+        aal: 'aal2',
+      },
+      '20000000-0000-4000-8000-000000000103'
+    );
+    expect(unlinkedDoctorRes).toEqual(expect.objectContaining({ ok: false, code: 'FORBIDDEN_VILLAGE', status: 403 }));
+
+    // HW Mohan (Devipur/Suryapur) is NOT assigned Kishanpur S-1 -> 403 FORBIDDEN_VILLAGE
+    const unlinkedHwRes = await resolveAuthorizedPatient(
+      {
+        authId: 'auth-hw-mohan',
+        userId: 'user-hw-mohan',
+        role: 'health_worker',
+        status: 'active',
+        fullName: 'Mohan',
+        language: 'en',
+        villageIds: ['village-s5-devipur', 'village-s3-suryapur'],
+        staffVerifiedAt: '2026-12-01T00:00:00Z',
+        aal: null,
+      },
+      '20000000-0000-4000-8000-000000000103'
+    );
+    expect(unlinkedHwRes).toEqual(expect.objectContaining({ ok: false, code: 'FORBIDDEN_VILLAGE', status: 403 }));
+
+    // Doctor A (Rampur/Kishanpur) IS assigned S-1 -> allowed
+    const linkedDoctorRes = await resolveAuthorizedPatient(
+      {
+        authId: 'auth-doc-a',
+        userId: 'user-doc-a',
+        role: 'doctor',
+        status: 'active',
+        fullName: 'Dr. Anil Verma',
+        language: 'en',
+        villageIds: ['village-s6-rampur', 'village-s1-kishanpur'],
+        staffVerifiedAt: '2026-12-01T00:00:00Z',
+        aal: 'aal2',
+      },
+      '20000000-0000-4000-8000-000000000103'
+    );
+    expect(linkedDoctorRes.ok).toBe(true);
   });
 });

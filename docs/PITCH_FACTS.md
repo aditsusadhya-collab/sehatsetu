@@ -23,6 +23,7 @@ All statements below reflect verified behaviour in the current build (fictional 
 - **Allergy Screening**: Class-aware warning covers Penicillins, Macrolides, NSAIDs (excluding paracetamol), and Sulfonamide antibiotics (excluding non-antibiotic sulfonamides such as glimepiride) as a basic check, demo scope. Verified allergies raise strong warnings; unverified entries raise a soft `"Patient-reported, not verified"` notice.
 - **Pharmacy FEFO Demand Estimate**: Deterministic arithmetic (`active prescription units + average walk-in use + 20% buffer`) paired with First-Expired First-Out (FEFO) expiry filtering — not AI/ML prediction.
 - **Health QR Tokens**: QR codes hold only a random opaque revocable token (never name, phone, or medical data). **QR tokens can be revoked at any time; expiry is the next hardening step.**
+- **Sensitive Records & Mental Health**: Mental-health data is treated as sensitive: it is consent-gated and visible only to linked clinicians.
 
 ## Honest Limits List
 - **Offline scope**: Emergency numbers work offline only; writes require connectivity.

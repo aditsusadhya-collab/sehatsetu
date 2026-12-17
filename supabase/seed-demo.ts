@@ -19,6 +19,10 @@ import {
 } from '../src/lib/demo-seed-data';
 import { hashQrToken } from '../src/lib/qr';
 import { generateTotpCode, parseDemoTotpSecretsMap } from '../src/lib/totp';
+import {
+  buildEffectiveThresholdMap,
+  evaluateVitalAlert,
+} from '../src/lib/clinical/alerts';
 
 function requireEnv(name: string): string {
   const val = process.env[name];
@@ -54,17 +58,23 @@ async function upsertDemoAuthUser(
     patient_code: account.patientCode ?? null,
   };
 
+  const legacyEmail =
+    account.accountKey === 'patient-adreesha' ? 'sunita.patient@sehatsafe.example' : null;
   const existing = existingUsers.find(
-    (u) => u.email?.toLowerCase() === account.email.toLowerCase()
+    (u) =>
+      u.email?.toLowerCase() === account.email.toLowerCase() ||
+      (legacyEmail !== null && u.email?.toLowerCase() === legacyEmail)
   );
 
   if (existing) {
     const { error } = await admin.auth.admin.updateUserById(existing.id, {
+      email: account.email,
       email_confirm: true,
       password,
       app_metadata: appMetadata,
     });
     if (error) throw error;
+    existing.email = account.email;
     return existing.id;
   }
 
@@ -835,76 +845,152 @@ async function seedDemo() {
     'ramesh-lab-hba1c.pdf'
   );
 
-  // --- Patient 3: Sunita Yadav (Kishanpur: Bacterial infection prescription, 7-day check-ins) ---
-  const sunitaId = patientIdByKey.get('patient-sunita')!;
-  const sunitaUserId = userIdByAccountKey.get('patient-sunita')!;
+  // --- Patient 3: Adreesha Das (Kishanpur: Low-BP override + mental-health support) ---
+  const adreeshaId = patientIdByKey.get('patient-adreesha')!;
+  const adreeshaUserId = userIdByAccountKey.get('patient-adreesha')!;
+  const retiredTimestamp = new Date(nowMs).toISOString();
+
+  // Soft-delete any legacy bacterial-infection rows from earlier demo runs without touching other patients
+  await admin.schema('clinical').from('conditions').update({ deleted_at: retiredTimestamp }).in('id', [deterministicDemoUuid('cond-sunita-inf')]);
+  await admin.schema('clinical').from('vitals').update({ deleted_at: retiredTimestamp }).in('id', [deterministicDemoUuid('vital-sunita-temp-1'), deterministicDemoUuid('vital-sunita-temp-2')]);
+  await admin.schema('clinical').from('prescription_items').update({ deleted_at: retiredTimestamp }).in('id', [deterministicDemoUuid('rxi-sunita-azm')]);
+  await admin.schema('clinical').from('prescriptions').update({ deleted_at: retiredTimestamp }).in('id', [deterministicDemoUuid('rx-sunita-1')]);
+  await admin.schema('clinical').from('dose_logs').update({ deleted_at: retiredTimestamp }).in('id', [deterministicDemoUuid('dose-sunita-1')]);
+  await admin.schema('clinical').from('checkins').update({ deleted_at: retiredTimestamp }).in('id', [deterministicDemoUuid('checkin-sunita-prev'), deterministicDemoUuid('checkin-sunita-recent')]);
+
   await admin.schema('clinical').from('conditions').upsert({
-    id: deterministicDemoUuid('cond-sunita-inf'),
-    patient_id: sunitaId,
-    code: 'J20',
-    name: 'Bacterial Infection',
+    id: deterministicDemoUuid('cond-adreesha-hypotension'),
+    patient_id: adreeshaId,
+    code: 'I95',
+    name: 'Symptomatic Low Blood Pressure',
     status: 'active',
     source: 'clinician',
     verified_by: docAId,
     created_by: docAId,
     deleted_at: null,
   }, { onConflict: 'id' });
+
+  // Per-patient low-BP threshold override set by Doctor A (demo values, pending clinician review)
+  const { data: existingAdreeshaThresh } = await admin
+    .schema('clinical')
+    .from('thresholds')
+    .select('id')
+    .eq('patient_id', adreeshaId)
+    .eq('type', 'bp_systolic')
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  const adreeshaThresholdPayload = {
+    patient_id: adreeshaId,
+    type: 'bp_systolic' as const,
+    urgent_low: 80, // demo values, pending clinician review
+    urgent_high: null,
+    watch_low: 90, // demo values, pending clinician review
+    watch_high: null,
+    created_by: docAId,
+    deleted_at: null,
+  };
+  if (existingAdreeshaThresh) {
+    await admin
+      .schema('clinical')
+      .from('thresholds')
+      .update(adreeshaThresholdPayload)
+      .eq('id', existingAdreeshaThresh.id);
+  } else {
+    await admin
+      .schema('clinical')
+      .from('thresholds')
+      .insert({
+        id: deterministicDemoUuid('thresh-adreesha-bp-sys'),
+        ...adreeshaThresholdPayload,
+      });
+  }
+
+  // 15 days of vitals trending down (no high-BP readings): mostly 92/58..98/62, two watch (88/56, 86/54), latest urgent-low 80/52
+  const adreeshaUrgentBpId = deterministicDemoUuid('vital-adreesha-bp-7-urgent');
   await admin.schema('clinical').from('vitals').upsert([
-    { id: deterministicDemoUuid('vital-sunita-temp-1'), patient_id: sunitaId, type: 'temperature', systolic: null, diastolic: null, value: 38.2, unit: 'C', measured_at: d.daysAgoTimestamp(6), entered_by: hwSavitaId, created_by: hwSavitaId, deleted_at: null },
-    { id: deterministicDemoUuid('vital-sunita-temp-2'), patient_id: sunitaId, type: 'temperature', systolic: null, diastolic: null, value: 37.0, unit: 'C', measured_at: d.daysAgoTimestamp(1), entered_by: sunitaUserId, created_by: sunitaUserId, deleted_at: null },
+    { id: deterministicDemoUuid('vital-adreesha-bp-1'), patient_id: adreeshaId, type: 'bp', systolic: 98, diastolic: 62, value: null, unit: 'mmHg', measured_at: d.daysAgoTimestamp(14), entered_by: hwSavitaId, created_by: hwSavitaId, deleted_at: null },
+    { id: deterministicDemoUuid('vital-adreesha-bp-2'), patient_id: adreeshaId, type: 'bp', systolic: 96, diastolic: 60, value: null, unit: 'mmHg', measured_at: d.daysAgoTimestamp(11), entered_by: hwSavitaId, created_by: hwSavitaId, deleted_at: null },
+    { id: deterministicDemoUuid('vital-adreesha-bp-3'), patient_id: adreeshaId, type: 'bp', systolic: 94, diastolic: 60, value: null, unit: 'mmHg', measured_at: d.daysAgoTimestamp(8), entered_by: adreeshaUserId, created_by: adreeshaUserId, deleted_at: null },
+    { id: deterministicDemoUuid('vital-adreesha-bp-4'), patient_id: adreeshaId, type: 'bp', systolic: 92, diastolic: 58, value: null, unit: 'mmHg', measured_at: d.daysAgoTimestamp(5), entered_by: hwSavitaId, created_by: hwSavitaId, deleted_at: null },
+    { id: deterministicDemoUuid('vital-adreesha-bp-5-watch'), patient_id: adreeshaId, type: 'bp', systolic: 88, diastolic: 56, value: null, unit: 'mmHg', measured_at: d.daysAgoTimestamp(3), entered_by: hwSavitaId, created_by: hwSavitaId, deleted_at: null },
+    { id: deterministicDemoUuid('vital-adreesha-bp-6-watch'), patient_id: adreeshaId, type: 'bp', systolic: 86, diastolic: 54, value: null, unit: 'mmHg', measured_at: d.daysAgoTimestamp(1), entered_by: adreeshaUserId, created_by: adreeshaUserId, deleted_at: null },
+    { id: adreeshaUrgentBpId, patient_id: adreeshaId, type: 'bp', systolic: 80, diastolic: 52, value: null, unit: 'mmHg', measured_at: d.hoursAgoTimestamp(1), entered_by: adreeshaUserId, created_by: adreeshaUserId, deleted_at: null },
   ], { onConflict: 'id' });
-  const sunitaEncId = deterministicDemoUuid('enc-sunita-1');
+
+  const adreeshaThresholds = buildEffectiveThresholdMap([], [
+    { type: 'bp_systolic', urgent_low: 80, urgent_high: null, watch_low: 90, watch_high: null },
+  ]);
+  const adreeshaAlertEval = evaluateVitalAlert(
+    { type: 'bp', systolic: 80, diastolic: 52 },
+    adreeshaThresholds
+  );
+  await admin.schema('clinical').from('alerts').upsert({
+    id: deterministicDemoUuid('alert-adreesha-bp-low-urgent'),
+    patient_id: adreeshaId,
+    severity: adreeshaAlertEval.severity ?? 'urgent',
+    reason: adreeshaAlertEval.reason ?? 'Urgent blood pressure reading: 80/52 mmHg',
+    source_id: adreeshaUrgentBpId,
+    status: 'open',
+    escalated_at: null,
+    created_by: adreeshaUserId,
+    created_at: d.hoursAgoTimestamp(1),
+    deleted_at: null,
+  }, { onConflict: 'id' });
+
+  // Doctor A encounter summarising dizziness, fatigue, low mood and psychiatry referral
   await admin.schema('clinical').from('encounters').upsert({
-    id: sunitaEncId,
-    patient_id: sunitaId,
+    id: deterministicDemoUuid('enc-adreesha-1'),
+    patient_id: adreeshaId,
     doctor_id: docAId,
     visit_id: visitIdByKey.get('visit-kishanpur')!,
-    complaints: 'Productive cough and fever for 4 days',
-    diagnosis: 'Acute bacterial respiratory infection',
-    notes: 'Prescribed 5-day Azithromycin course; advised hydration.',
+    complaints: 'Dizziness on standing, daytime fatigue, poor sleep, and low mood over 2 weeks',
+    diagnosis: 'Low blood pressure trend with persistent low mood and poor sleep',
+    notes: 'Per-patient BP override set (demo values, pending clinician review: watch <=90, urgent <=80 mmHg). Referred to Psychiatry at District Mental Health Clinic (demo) — Low mood, poor sleep, needs specialist assessment.',
     follow_up_on: d.daysAheadIso(5),
     created_by: docAId,
-    created_at: d.daysAgoTimestamp(6),
+    created_at: d.daysAgoTimestamp(12),
     deleted_at: null,
   }, { onConflict: 'id' });
-  const sunitaRxId = deterministicDemoUuid('rx-sunita-1');
-  await admin.schema('clinical').from('prescriptions').upsert({
-    id: sunitaRxId,
-    encounter_id: sunitaEncId,
-    patient_id: sunitaId,
-    status: 'active',
+
+  // Psychiatry referral in 'booked' state with recorded consent and neutral reason
+  const adreeshaReferralId = deterministicDemoUuid('referral-adreesha-psychiatry-booked');
+  await admin.schema('clinical').from('referrals').upsert({
+    id: adreeshaReferralId,
+    patient_id: adreeshaId,
+    from_doctor_id: docAId,
+    facility: 'District Mental Health Clinic (demo)',
+    speciality: 'Psychiatry',
+    urgency: 'routine',
+    due_by: d.daysAheadIso(5),
+    status: 'booked',
+    outcome_note: null,
     created_by: docAId,
     deleted_at: null,
   }, { onConflict: 'id' });
-  const sunitaItemId = deterministicDemoUuid('rxi-sunita-azm');
-  await admin.schema('clinical').from('prescription_items').upsert({
-    id: sunitaItemId,
-    prescription_id: sunitaRxId,
-    medicine_id: medByName.get('Azithromycin')!,
-    dose: '1 tablet',
-    times_per_day: 1,
-    units_per_dose: 1,
-    start_date: d.daysAgoIso(5),
-    end_date: d.daysAheadIso(2),
-    instructions: 'Once daily for bacterial infection course',
+  await admin.schema('clinical').from('referral_events').upsert({
+    id: deterministicDemoUuid('refevt-adreesha-psychiatry-booked'),
+    referral_id: adreeshaReferralId,
+    from_status: 'created',
+    to_status: 'booked',
+    actor_id: docAId,
+    note: 'Low mood, poor sleep, needs specialist assessment',
     created_by: docAId,
     deleted_at: null,
   }, { onConflict: 'id' });
-  await admin.schema('clinical').from('dose_logs').upsert({
-    id: deterministicDemoUuid('dose-sunita-1'),
-    item_id: sunitaItemId,
-    due_at: d.daysAgoTimestamp(1),
-    status: 'taken',
-    created_by: sunitaUserId,
-    deleted_at: null,
-  }, { onConflict: 'id' });
+
+  // 5 plain free-text check-ins across 15 days (no urgent-symptom keywords, no self-harm text)
   await admin.schema('clinical').from('checkins').upsert([
-    { id: deterministicDemoUuid('checkin-sunita-prev'), patient_id: sunitaId, due_on: d.daysAgoIso(8), answers_json: { symptoms: 'Fever and sore throat', adherence: 'Started course' }, side_effects: [], status: 'reviewed', created_by: sunitaUserId, deleted_at: null },
-    { id: deterministicDemoUuid('checkin-sunita-recent'), patient_id: sunitaId, due_on: d.todayIso, answers_json: { symptoms: 'Fever subsided, slight cough only', adherence: 'Completed 5/5 doses' }, side_effects: [], status: 'submitted', created_by: sunitaUserId, deleted_at: null },
+    { id: deterministicDemoUuid('checkin-adreesha-1'), patient_id: adreeshaId, due_on: d.daysAgoIso(14), answers_json: { symptoms: 'slept badly', energy: 'low' }, side_effects: [], status: 'reviewed', created_by: adreeshaUserId, deleted_at: null },
+    { id: deterministicDemoUuid('checkin-adreesha-2'), patient_id: adreeshaId, due_on: d.daysAgoIso(10), answers_json: { symptoms: 'low mood', energy: 'low' }, side_effects: [], status: 'reviewed', created_by: adreeshaUserId, deleted_at: null },
+    { id: deterministicDemoUuid('checkin-adreesha-3'), patient_id: adreeshaId, due_on: d.daysAgoIso(6), answers_json: { symptoms: 'tired and dizzy', energy: 'fatigued' }, side_effects: [], status: 'reviewed', created_by: adreeshaUserId, deleted_at: null },
+    { id: deterministicDemoUuid('checkin-adreesha-4'), patient_id: adreeshaId, due_on: d.daysAgoIso(3), answers_json: { symptoms: 'felt a bit better after a walk', sleep: 'still light' }, side_effects: [], status: 'reviewed', created_by: adreeshaUserId, deleted_at: null },
+    { id: deterministicDemoUuid('checkin-adreesha-5-today'), patient_id: adreeshaId, due_on: d.todayIso, answers_json: { symptoms: 'tired and dizzy, low mood', note: 'hydration helped slightly' }, side_effects: [], status: 'submitted', created_by: adreeshaUserId, deleted_at: null },
   ], { onConflict: 'id' });
+
   await admin.schema('clinical').from('appointments').upsert({
-    id: deterministicDemoUuid('appt-sunita-1'),
-    patient_id: sunitaId,
+    id: deterministicDemoUuid('appt-adreesha-1'),
+    patient_id: adreeshaId,
     doctor_id: docAId,
     visit_id: visitIdByKey.get('visit-kishanpur')!,
     slot: d.daysAheadTimestamp(5),
@@ -913,12 +999,12 @@ async function seedDemo() {
     deleted_at: null,
   }, { onConflict: 'id' });
   await ensureDocumentAndExtraction(
-    'patient-sunita',
-    sunitaId,
-    sunitaUserId,
+    'patient-adreesha',
+    adreeshaId,
+    adreeshaUserId,
     hwSavitaId,
-    'PHC clinical slip: Bacterial infection, Azithromycin 500mg once daily.',
-    'sunita-phc-slip.pdf'
+    'OPD summary (demo): BP trending low (92/58 to 86/54 mmHg); fatigue, dizziness, poor sleep noted.',
+    'adreesha-opd-note.pdf'
   );
 
   // --- Patient 4: Gopal Prasad (Chandanpur: Elderly hypertension, referral to Doctor B in booked state) ---
