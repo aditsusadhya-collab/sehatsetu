@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Icon } from '@/components/Icon';
 import { StatusBadge } from '@/components/StatusBadge';
+import { getPatientCopy } from '@/lib/i18n';
+import type { Language } from '@/types/database';
 
 export interface TimelineEntry {
   id: string;
@@ -52,10 +54,13 @@ interface PatientSummary {
 export function PatientTimelineView({
   patientId,
   canReview,
+  language = 'en',
 }: {
   patientId: string;
   canReview: boolean;
+  language?: Language;
 }) {
+  const t = getPatientCopy(language).timeline;
   const [patient, setPatient] = useState<PatientSummary | null>(null);
   const [items, setItems] = useState<TimelineEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -66,6 +71,7 @@ export function PatientTimelineView({
   const [reviewBusy, setReviewBusy] = useState(false);
 
   const fetchTimeline = useCallback(async () => {
+    const errCopy = getPatientCopy(language).timeline;
     try {
       const [pRes, tRes] = await Promise.all([
         fetch(`/api/v1/patients/${patientId}`, { cache: 'no-store' }),
@@ -73,18 +79,18 @@ export function PatientTimelineView({
       ]);
       const [pJson, tJson] = await Promise.all([pRes.json(), tRes.json()]);
       if (!pRes.ok || !tRes.ok) {
-        setError(tJson?.message ?? pJson?.message ?? 'Unable to load patient timeline');
+        setError(tJson?.message ?? pJson?.message ?? errCopy.unableToLoadTimeline);
         return;
       }
       setError(null);
       setPatient(pJson);
       setItems((tJson.items ?? []) as TimelineEntry[]);
     } catch {
-      setError('Network error loading patient timeline');
+      setError(errCopy.networkErrorLoad);
     } finally {
       setLoading(false);
     }
-  }, [patientId]);
+  }, [patientId, language]);
 
   useEffect(() => {
     let active = true;
@@ -109,12 +115,12 @@ export function PatientTimelineView({
       const res = await fetch(`/api/v1/documents/${documentId}`, { cache: 'no-store' });
       const json = await res.json();
       if (!res.ok) {
-        setError(json?.message ?? 'Unable to open document');
+        setError(json?.message ?? t.unableToOpenDoc);
         return;
       }
       setSelectedDoc(json as DocumentDetail);
     } catch {
-      setError('Network error opening document');
+      setError(t.networkErrorDoc);
     } finally {
       setDocLoading(false);
     }
@@ -150,14 +156,14 @@ export function PatientTimelineView({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data?.message ?? 'Unable to submit review');
+        setError(data?.message ?? t.unableToSubmitReview);
         return;
       }
-      setReviewMsg(`Extraction marked ${data.reviewStatus}.`);
+      setReviewMsg(t.reviewMarkedTemplate.replace('{status}', String(data.reviewStatus)));
       await openDocument(selectedDoc.id);
       await fetchTimeline();
     } catch {
-      setError('Network error submitting review');
+      setError(t.networkErrorReview);
     } finally {
       setReviewBusy(false);
     }
@@ -166,7 +172,7 @@ export function PatientTimelineView({
   if (loading) {
     return (
       <div className="rounded-lg border border-border bg-surface p-6 text-base text-muted">
-        Loading patient timeline...
+        {t.loadingPatientTimeline}
       </div>
     );
   }
@@ -180,7 +186,7 @@ export function PatientTimelineView({
           onClick={refreshTimeline}
           className="min-h-11 rounded bg-primary px-4 text-sm text-white hover:bg-primary-dark"
         >
-          Retry
+          {t.retry}
         </button>
       </div>
     );
@@ -190,11 +196,15 @@ export function PatientTimelineView({
     <div className="space-y-6">
       {patient && (
         <div className="rounded-lg border border-border bg-surface p-5">
-          <h1 className="text-xl font-semibold text-ink">{patient.fullName ?? 'Patient Record'}</h1>
+          <h1 className="text-xl font-semibold text-ink">
+            {patient.fullName ?? t.patientRecordFallback}
+          </h1>
           <p className="mt-1 text-sm text-muted">
-            {patient.village ? `${patient.village.name}, ${patient.village.district}` : 'Village assigned'} ·{' '}
-            {patient.sex ?? 'Sex N/A'} · DOB: {patient.dob ?? 'N/A'} · Blood Group:{' '}
-            {patient.bloodGroup ?? 'unknown'}
+            {patient.village
+              ? `${patient.village.name}, ${patient.village.district}`
+              : t.villageAssignedFallback}{' '}
+            · {patient.sex ?? t.sexNotAvailable} · {t.dobLabel} {patient.dob ?? t.notAvailable} ·{' '}
+            {t.bloodGroupLabel} {patient.bloodGroup ?? t.unknown}
           </p>
         </div>
       )}
@@ -203,14 +213,14 @@ export function PatientTimelineView({
         <div className="rounded-lg border border-primary/30 bg-surface p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-semibold text-ink">
-              {selectedDoc.fileName ?? 'Medical Document'}
+              {selectedDoc.fileName ?? t.medicalDocumentFallback}
             </h2>
             <button
               type="button"
               onClick={() => setSelectedDoc(null)}
               className="min-h-11 rounded-md border border-border px-3 text-sm text-ink"
             >
-              Close
+              {t.closeButton}
             </button>
           </div>
 
@@ -222,7 +232,7 @@ export function PatientTimelineView({
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="rounded-md border border-border bg-canvas p-4">
-              <p className="mb-2 text-sm font-medium text-ink">Original File</p>
+              <p className="mb-2 text-sm font-medium text-ink">{t.originalFileLabel}</p>
               {selectedDoc.signedViewUrl ? (
                 selectedDoc.mime === 'application/pdf' ? (
                   <a
@@ -231,24 +241,24 @@ export function PatientTimelineView({
                     rel="noreferrer"
                     className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm text-white"
                   >
-                    Open PDF (Short-Expiry Link)
+                    {t.openPdfButton}
                   </a>
                 ) : (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={selectedDoc.signedViewUrl}
-                    alt={selectedDoc.fileName ?? 'Uploaded medical record'}
+                    alt={selectedDoc.fileName ?? t.uploadedRecordAlt}
                     className="max-h-80 w-full rounded border border-border object-contain bg-white"
                   />
                 )
               ) : (
-                <p className="text-sm text-muted">No file preview available yet.</p>
+                <p className="text-sm text-muted">{t.noPreviewAvailable}</p>
               )}
             </div>
 
             <div className="space-y-3 rounded-md border border-border bg-canvas p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-medium text-ink">OCR Extraction</span>
+                <span className="text-sm font-medium text-ink">{t.ocrExtractionTitle}</span>
                 {selectedDoc.extraction ? (
                   <StatusBadge
                     tone={
@@ -260,10 +270,10 @@ export function PatientTimelineView({
                     }
                     label={
                       selectedDoc.extraction.reviewStatus === 'verified'
-                        ? 'Verified'
+                        ? t.verifiedBadge
                         : selectedDoc.extraction.reviewStatus === 'rejected'
-                        ? 'Rejected'
-                        : 'Unverified'
+                        ? t.rejectedBadge
+                        : t.unverifiedBadge
                     }
                   />
                 ) : (
@@ -274,15 +284,15 @@ export function PatientTimelineView({
               {selectedDoc.extraction ? (
                 <>
                   <p className="text-xs text-muted">
-                    Confidence:{' '}
+                    {t.confidenceLabel}{' '}
                     {selectedDoc.extraction.confidence !== null
                       ? `${Math.round(selectedDoc.extraction.confidence * 100)}%`
-                      : 'N/A'}
+                      : t.notAvailable}
                   </p>
                   {selectedDoc.extraction.structured.diagnoses &&
                     selectedDoc.extraction.structured.diagnoses.length > 0 && (
                       <div>
-                        <p className="text-xs font-medium text-ink">Diagnoses:</p>
+                        <p className="text-xs font-medium text-ink">{t.diagnosesLabel}</p>
                         <ul className="list-disc pl-5 text-sm text-ink">
                           {selectedDoc.extraction.structured.diagnoses.map((d, i) => (
                             <li key={i}>{d.name}</li>
@@ -293,7 +303,7 @@ export function PatientTimelineView({
                   {selectedDoc.extraction.structured.medicines &&
                     selectedDoc.extraction.structured.medicines.length > 0 && (
                       <div>
-                        <p className="text-xs font-medium text-ink">Medicines:</p>
+                        <p className="text-xs font-medium text-ink">{t.medicinesLabel}</p>
                         <ul className="list-disc pl-5 text-sm text-ink">
                           {selectedDoc.extraction.structured.medicines.map((m, i) => (
                             <li key={i}>
@@ -304,7 +314,7 @@ export function PatientTimelineView({
                       </div>
                     )}
                   <pre className="max-h-40 overflow-auto rounded border border-border bg-surface p-2 text-xs text-ink whitespace-pre-wrap">
-                    {selectedDoc.extraction.rawText || 'No text extracted'}
+                    {selectedDoc.extraction.rawText || t.noTextExtracted}
                   </pre>
 
                   {canReview && selectedDoc.extraction.reviewStatus === 'unverified' && (
@@ -315,7 +325,7 @@ export function PatientTimelineView({
                         onClick={() => submitQuickReview('verified')}
                         className="min-h-11 rounded-md bg-primary px-4 text-sm font-medium text-white disabled:opacity-60"
                       >
-                        Confirm & Add to Timeline
+                        {t.confirmAndAdd}
                       </button>
                       <button
                         type="button"
@@ -323,15 +333,13 @@ export function PatientTimelineView({
                         onClick={() => submitQuickReview('rejected')}
                         className="min-h-11 rounded-md border border-status-urgent/40 bg-status-urgent-bg px-4 text-sm font-medium text-status-urgent disabled:opacity-60"
                       >
-                        Reject
+                        {t.reject}
                       </button>
                     </div>
                   )}
                 </>
               ) : (
-                <p className="text-sm text-muted">
-                  Machine extraction (reviewed by clinician) has not completed yet or OCR consent was not granted.
-                </p>
+                <p className="text-sm text-muted">{t.ocrNotCompleted}</p>
               )}
             </div>
           </div>
@@ -340,28 +348,28 @@ export function PatientTimelineView({
 
       {docLoading && (
         <div className="rounded-lg border border-border bg-surface p-4 text-sm text-muted">
-          Loading document...
+          {t.loadingDocument}
         </div>
       )}
 
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 font-serif text-lg font-semibold text-ink">
             <Icon name="clipboard" size={18} />
-            <span>Health Timeline</span>
+            <span>{t.healthTimelineTitle}</span>
           </h2>
           <button
             type="button"
             onClick={refreshTimeline}
             className="min-h-11 rounded border border-border-strong bg-surface px-3 text-sm text-ink hover:bg-canvas"
           >
-            Refresh
+            {t.refreshButton}
           </button>
         </div>
 
         {items.length === 0 ? (
           <div className="rounded-lg border border-border bg-surface p-6 text-base text-muted">
-            No records on the timeline yet. Upload an old prescription or report to begin.
+            {t.emptyTimeline}
           </div>
         ) : (
           items.map((entry) => (
@@ -371,7 +379,9 @@ export function PatientTimelineView({
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <span className="text-xs uppercase tracking-wide text-muted">{entry.kind}</span>
+                  <span className="text-xs uppercase tracking-wide text-muted">
+                    {t.kinds[entry.kind] ?? entry.kind}
+                  </span>
                   <h3 className="text-base font-medium text-ink">{entry.title}</h3>
                   <p className="text-sm text-muted">{entry.subtitle}</p>
                 </div>
@@ -385,23 +395,25 @@ export function PatientTimelineView({
                   }
                   label={
                     entry.verified
-                      ? 'Verified'
+                      ? t.verifiedBadge
                       : entry.status === 'rejected'
-                      ? 'Rejected'
-                      : 'Unverified'
+                      ? t.rejectedBadge
+                      : t.unverifiedBadge
                   }
                 />
               </div>
 
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-                <span>{new Date(entry.occurredAt).toLocaleString()}</span>
+                <span>
+                  {new Date(entry.occurredAt).toLocaleString(language === 'hi' ? 'hi-IN' : 'en-IN')}
+                </span>
                 {entry.documentId && (
                   <button
                     type="button"
                     onClick={() => openDocument(entry.documentId!)}
                     className="min-h-11 rounded-md border border-border bg-canvas px-3 text-sm font-medium text-primary"
                   >
-                    View File & OCR
+                    {t.viewFileAndOcr}
                   </button>
                 )}
               </div>

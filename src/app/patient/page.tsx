@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Icon } from '@/components/Icon';
 import { PortalShell, type CurrentActor } from '@/components/PortalShell';
 import { StatusBadge } from '@/components/StatusBadge';
+import { getPatientCopy, patientEn } from '@/lib/i18n';
 import { LIVE_POLLING_INTERVAL_SECONDS } from '@/lib/hooks/useLivePolling';
 
 interface PatientProfile {
@@ -28,17 +29,19 @@ interface SummarySnippet {
 }
 
 function PatientHomeContent({ actor }: { actor: CurrentActor }) {
+  const t = getPatientCopy(actor.language).home;
   const [patient, setPatient] = useState<PatientProfile | null>(null);
   const [summary, setSummary] = useState<SummarySnippet | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const fetchProfile = useCallback(async () => {
+    const errCopy = getPatientCopy(actor.language).home;
     try {
       const res = await fetch('/api/v1/patients?limit=1', { cache: 'no-store' });
       const data = await res.json();
       if (!res.ok) {
-        setError(data?.message ?? 'Unable to load your profile');
+        setError(data?.message ?? errCopy.unableToLoadProfile);
         return;
       }
       const pat = (data.items?.[0] as PatientProfile | undefined) ?? null;
@@ -51,11 +54,11 @@ function PatientHomeContent({ actor }: { actor: CurrentActor }) {
         }
       }
     } catch {
-      setError('Network error loading patient profile');
+      setError(errCopy.networkErrorProfile);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [actor.language]);
 
   useEffect(() => {
     let active = true;
@@ -73,48 +76,56 @@ function PatientHomeContent({ actor }: { actor: CurrentActor }) {
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h1 className="flex items-center gap-2 font-serif text-xl font-bold text-primary-dark">
             <Icon name="user" size={20} />
-            <span>Welcome, {actor.fullName}</span>
+            <span>
+              {t.welcomePrefix} {actor.fullName}
+            </span>
           </h1>
-          <StatusBadge tone="ok" label="Active Patient" />
+          <StatusBadge tone="ok" label={t.activePatient} />
         </div>
-        {loading && <p className="text-sm text-muted">Loading your patient record...</p>}
+        {loading && <p className="text-sm text-muted">{t.loadingRecord}</p>}
         {error && (
           <div className="rounded-md border border-status-urgent/30 bg-status-urgent-bg p-3 text-sm text-status-urgent">
             {error}
           </div>
         )}
         {!loading && !error && !patient && (
-          <p className="text-sm text-muted">No patient profile linked yet. Contact your village health worker.</p>
+          <p className="text-sm text-muted">{t.noProfileLinked}</p>
         )}
         {!loading && !error && patient && (
           <p className="text-sm text-muted">
-            Blood Group: {patient.bloodGroup ?? 'unknown'} · QR Status:{' '}
-            {patient.hasQr ? 'Active revocable QR issued' : 'Not generated yet'}
+            {t.bloodGroupLabel} {patient.bloodGroup ?? t.unknown} · {t.qrStatusLabel}{' '}
+            {patient.hasQr ? t.qrActive : t.qrNotIssued}
           </p>
         )}
       </div>
 
       {!loading && summary && (summary.encounters.length > 0 || summary.prescriptions.length > 0) && (
         <div className="rounded-lg border border-border bg-surface p-5 space-y-4">
-          <h2 className="text-lg font-semibold text-ink">Latest Doctor Visit & Medicines</h2>
+          <h2 className="text-lg font-semibold text-ink">{t.latestVisitHeading}</h2>
           {summary.encounters[0] && (
             <div className="rounded-md border border-border bg-canvas p-3">
-              <p className="font-medium text-ink">Diagnosis: {summary.encounters[0].diagnosis}</p>
+              <p className="font-medium text-ink">
+                {t.diagnosisLabel} {summary.encounters[0].diagnosis}
+              </p>
               <p className="text-sm text-muted">
-                Recorded {new Date(summary.encounters[0].createdAt).toLocaleDateString()}
+                {t.recordedPrefix}{' '}
+                {new Date(summary.encounters[0].createdAt).toLocaleDateString(
+                  actor.language === 'hi' ? 'hi-IN' : 'en-IN'
+                )}
                 {summary.encounters[0].followUpOn
-                  ? ` · Next follow-up: ${summary.encounters[0].followUpOn}`
+                  ? ` · ${t.nextFollowUpPrefix} ${summary.encounters[0].followUpOn}`
                   : ''}
               </p>
             </div>
           )}
           {summary.prescriptions[0] && (
             <div className="rounded-md border border-border bg-canvas p-3">
-              <p className="mb-1 text-sm font-medium text-ink">Active Prescription:</p>
+              <p className="mb-1 text-sm font-medium text-ink">{t.activePrescriptionLabel}</p>
               <ul className="list-disc pl-5 text-sm text-ink">
                 {summary.prescriptions[0].items.map((item) => (
                   <li key={item.id}>
-                    {item.genericName} {item.strength} — {item.dose} ({item.timesPerDay}x/day)
+                    {item.genericName} {item.strength} — {item.dose} ({item.timesPerDay}
+                    {t.timesPerDaySuffix})
                   </li>
                 ))}
               </ul>
@@ -128,73 +139,59 @@ function PatientHomeContent({ actor }: { actor: CurrentActor }) {
           href="/patient/medicines"
           className="rounded-lg border border-border bg-surface p-5 hover:border-primary"
         >
-          <h2 className="text-lg font-medium text-ink">Medicine Reminders</h2>
-          <p className="mt-1 text-sm text-muted">
-            Track daily doses prescribed by your doctor.
-          </p>
+          <h2 className="text-lg font-medium text-ink">{t.cards.medicinesTitle}</h2>
+          <p className="mt-1 text-sm text-muted">{t.cards.medicinesDesc}</p>
         </Link>
         <Link
           href="/patient/vitals"
           className="rounded-lg border border-border bg-surface p-5 hover:border-primary"
         >
-          <h2 className="text-lg font-medium text-ink">Add Reading (BP / Sugar)</h2>
+          <h2 className="text-lg font-medium text-ink">{t.cards.vitalsTitle}</h2>
           <p className="mt-1 text-sm text-muted">
-            Log readings anytime — urgent readings appear in the doctor portal within {LIVE_POLLING_INTERVAL_SECONDS} seconds.
+            {t.cards.vitalsDescTemplate.replace('{seconds}', String(LIVE_POLLING_INTERVAL_SECONDS))}
           </p>
         </Link>
         <Link
           href="/patient/checkin"
           className="rounded-lg border border-border bg-surface p-5 hover:border-primary"
         >
-          <h2 className="text-lg font-medium text-ink">Weekly Check-in</h2>
-          <p className="mt-1 text-sm text-muted">
-            Answer short 7-day questions on medicines, side effects, and symptoms.
-          </p>
+          <h2 className="text-lg font-medium text-ink">{t.cards.checkinTitle}</h2>
+          <p className="mt-1 text-sm text-muted">{t.cards.checkinDesc}</p>
         </Link>
         <Link
           href="/patient/appointments"
           className="rounded-lg border border-border bg-surface p-5 hover:border-primary"
         >
-          <h2 className="text-lg font-medium text-ink">Visits & Referrals</h2>
-          <p className="mt-1 text-sm text-muted">
-            Book 15-day doctor visit slots and track specialist referrals.
-          </p>
+          <h2 className="text-lg font-medium text-ink">{t.cards.appointmentsTitle}</h2>
+          <p className="mt-1 text-sm text-muted">{t.cards.appointmentsDesc}</p>
         </Link>
         <Link
           href="/patient/qr"
           className="rounded-lg border border-border bg-surface p-5 hover:border-primary"
         >
-          <h2 className="text-lg font-medium text-ink">My Health QR</h2>
-          <p className="mt-1 text-sm text-muted">
-            Show or rotate your revocable QR code for quick doctor lookup.
-          </p>
+          <h2 className="text-lg font-medium text-ink">{t.cards.qrTitle}</h2>
+          <p className="mt-1 text-sm text-muted">{t.cards.qrDesc}</p>
         </Link>
         <Link
           href="/patient/records"
           className="rounded-lg border border-border bg-surface p-5 hover:border-primary"
         >
-          <h2 className="text-lg font-medium text-ink">Upload Old Records</h2>
-          <p className="mt-1 text-sm text-muted">
-            Upload photos or PDFs of prescriptions and lab reports.
-          </p>
+          <h2 className="text-lg font-medium text-ink">{t.cards.recordsTitle}</h2>
+          <p className="mt-1 text-sm text-muted">{t.cards.recordsDesc}</p>
         </Link>
         <Link
           href="/patient/timeline"
           className="rounded-lg border border-border bg-surface p-5 hover:border-primary"
         >
-          <h2 className="text-lg font-medium text-ink">Health Timeline</h2>
-          <p className="mt-1 text-sm text-muted">
-            View verified conditions, allergies, doctor visits, and prescriptions.
-          </p>
+          <h2 className="text-lg font-medium text-ink">{t.cards.timelineTitle}</h2>
+          <p className="mt-1 text-sm text-muted">{t.cards.timelineDesc}</p>
         </Link>
         <Link
           href="/patient/privacy"
           className="rounded-lg border border-border bg-surface p-5 hover:border-primary"
         >
-          <h2 className="font-serif text-lg font-medium text-ink">Privacy & Consent</h2>
-          <p className="mt-1 text-sm text-muted">
-            Manage or revoke consent for record uploads, machine reading (reviewed by clinician), and sharing.
-          </p>
+          <h2 className="font-serif text-lg font-medium text-ink">{t.cards.privacyTitle}</h2>
+          <p className="mt-1 text-sm text-muted">{t.cards.privacyDesc}</p>
         </Link>
       </div>
     </div>
@@ -203,7 +200,11 @@ function PatientHomeContent({ actor }: { actor: CurrentActor }) {
 
 export default function PatientPortalPage() {
   return (
-    <PortalShell expectedRole="patient" title="Patient Home">
+    <PortalShell
+      expectedRole="patient"
+      title={patientEn.shell.titles.home}
+      titleHi={getPatientCopy('hi').shell.titles.home}
+    >
       {(actor) => <PatientHomeContent actor={actor} />}
     </PortalShell>
   );

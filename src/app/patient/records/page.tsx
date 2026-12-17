@@ -5,13 +5,16 @@ import Link from 'next/link';
 import { PortalShell } from '@/components/PortalShell';
 import { StatusBadge } from '@/components/StatusBadge';
 import { ALLOWED_DOCUMENT_MIMES, MAX_DOCUMENT_BYTES } from '@/lib/contracts';
+import { getPatientCopy, patientEn } from '@/lib/i18n';
+import type { Language } from '@/types/database';
 
 interface ConsentState {
   purpose: string;
   granted: boolean;
 }
 
-function PatientRecordsUploadContent() {
+function PatientRecordsUploadContent({ language }: { language: Language }) {
+  const t = getPatientCopy(language).records;
   const [patientId, setPatientId] = useState<string | null>(null);
   const [consents, setConsents] = useState<ConsentState[]>([]);
   const [loading, setLoading] = useState(true);
@@ -22,6 +25,7 @@ function PatientRecordsUploadContent() {
   const [success, setSuccess] = useState<string | null>(null);
 
   const fetchState = useCallback(async () => {
+    const errCopy = getPatientCopy(language).records;
     try {
       const [pRes, cRes] = await Promise.all([
         fetch('/api/v1/patients?limit=1', { cache: 'no-store' }),
@@ -29,18 +33,18 @@ function PatientRecordsUploadContent() {
       ]);
       const [pJson, cJson] = await Promise.all([pRes.json(), cRes.json()]);
       if (!pRes.ok || !cRes.ok) {
-        setError(pJson?.message ?? cJson?.message ?? 'Unable to load upload state');
+        setError(pJson?.message ?? cJson?.message ?? errCopy.unableToLoadState);
         return;
       }
       setError(null);
       setPatientId(pJson.items?.[0]?.id ?? null);
       setConsents((cJson.items ?? []) as ConsentState[]);
     } catch {
-      setError('Network error checking consents');
+      setError(errCopy.networkErrorConsents);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [language]);
 
   useEffect(() => {
     let active = true;
@@ -72,12 +76,12 @@ function PatientRecordsUploadContent() {
       });
       if (!res.ok) {
         const j = await res.json();
-        setError(j?.message ?? 'Unable to save consent');
+        setError(j?.message ?? t.unableToSaveConsent);
         return;
       }
       await loadState();
     } catch {
-      setError('Network error saving consent');
+      setError(t.networkErrorConsent);
     } finally {
       setGranting(false);
     }
@@ -88,11 +92,11 @@ function PatientRecordsUploadContent() {
     if (!patientId || !file) return;
 
     if (!ALLOWED_DOCUMENT_MIMES.includes(file.type as (typeof ALLOWED_DOCUMENT_MIMES)[number])) {
-      setError('Please select a JPEG, PNG, WEBP image, or PDF file.');
+      setError(t.invalidFileType);
       return;
     }
     if (file.size === 0 || file.size > MAX_DOCUMENT_BYTES) {
-      setError('File must be under 10 MB.');
+      setError(t.invalidFileSize);
       return;
     }
 
@@ -116,7 +120,7 @@ function PatientRecordsUploadContent() {
       });
       const initJson = await initRes.json();
       if (!initRes.ok) {
-        setError(initJson?.message ?? 'Unable to start upload');
+        setError(initJson?.message ?? t.unableToStartUpload);
         return;
       }
 
@@ -126,7 +130,7 @@ function PatientRecordsUploadContent() {
         body: file,
       });
       if (!putRes.ok) {
-        setError('Storage upload failed. Please try again.');
+        setError(t.storageUploadFailed);
         return;
       }
 
@@ -138,25 +142,18 @@ function PatientRecordsUploadContent() {
       });
       const confirmJson = await confirmRes.json();
       if (!confirmRes.ok) {
-        setError(confirmJson?.message ?? 'Server verification failed');
+        setError(confirmJson?.message ?? t.serverVerificationFailed);
         return;
       }
 
       setFile(null);
       if (confirmJson.ocrFailed) {
-        setError(
-          confirmJson.ocrMessage ??
-            'Machine extraction failed for this file. Upload a photo, or try again with a different file.'
-        );
+        setError(confirmJson.ocrMessage ?? t.ocrFailedFallback);
       } else {
-        setSuccess(
-          confirmJson.ocrEnqueued
-            ? 'File uploaded and queued for machine extraction (reviewed by clinician). It will stay marked "Unverified" until confirmed.'
-            : 'File uploaded and saved to your timeline (machine extraction skipped because OCR consent is off).'
-        );
+        setSuccess(confirmJson.ocrEnqueued ? t.uploadSuccessOcr : t.uploadSuccessNoOcr);
       }
     } catch {
-      setError('Network error during upload');
+      setError(t.networkErrorUpload);
     } finally {
       setUploading(false);
     }
@@ -165,15 +162,13 @@ function PatientRecordsUploadContent() {
   return (
     <div className="mx-auto max-w-xl space-y-6">
       <div className="rounded-lg border border-border bg-surface p-6">
-        <h1 className="mb-2 text-xl font-semibold text-ink">Upload Medical Records</h1>
-        <p className="text-sm text-muted">
-          Upload photos or PDFs of old prescriptions and lab reports (max 10 MB). Extracted entries remain marked &ldquo;Unverified&rdquo; until confirmed by a health worker or doctor.
-        </p>
+        <h1 className="mb-2 text-xl font-semibold text-ink">{t.title}</h1>
+        <p className="text-sm text-muted">{t.subtitle}</p>
       </div>
 
       {loading && (
         <div className="rounded-lg border border-border bg-surface p-6 text-sm text-muted">
-          Checking consent settings...
+          {t.checkingConsents}
         </div>
       )}
 
@@ -187,7 +182,7 @@ function PatientRecordsUploadContent() {
         <div className="space-y-3 rounded-md border border-status-ok/30 bg-status-ok-bg p-4 text-sm text-status-ok">
           <p>{success}</p>
           <Link href="/patient/timeline" className="inline-block font-medium underline">
-            View on Timeline
+            {t.viewTimelineLink}
           </Link>
         </div>
       )}
@@ -196,38 +191,38 @@ function PatientRecordsUploadContent() {
         <div className="space-y-3 rounded-lg border border-border bg-surface p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="font-medium text-ink">Upload Consent (record_upload)</p>
-              <p className="text-xs text-muted">Required to store prescriptions or reports.</p>
+              <p className="font-medium text-ink">{t.uploadConsentTitle}</p>
+              <p className="text-xs text-muted">{t.uploadConsentDesc}</p>
             </div>
             {hasUploadConsent ? (
-              <StatusBadge tone="ok" label="Granted" />
+              <StatusBadge tone="ok" label={t.grantedBadge} />
             ) : (
               <button
                 type="button"
                 disabled={granting}
                 onClick={() => grantRequiredConsent('record_upload')}
-                className="min-h-11 rounded-md bg-primary px-4 text-sm font-medium text-white"
+                className="min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-medium text-white"
               >
-                Grant Upload Consent
+                {t.grantUploadConsent}
               </button>
             )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
             <div>
-              <p className="font-medium text-ink">Machine Reading Consent (ai_ocr)</p>
-              <p className="text-xs text-muted">Optional: machine-generated text, reviewed by clinician.</p>
+              <p className="font-medium text-ink">{t.ocrConsentTitle}</p>
+              <p className="text-xs text-muted">{t.ocrConsentDesc}</p>
             </div>
             {hasOcrConsent ? (
-              <StatusBadge tone="ok" label="Granted" />
+              <StatusBadge tone="ok" label={t.grantedBadge} />
             ) : (
               <button
                 type="button"
                 disabled={granting}
                 onClick={() => grantRequiredConsent('ai_ocr')}
-                className="min-h-11 rounded border border-border-strong bg-canvas px-4 text-sm font-medium text-ink hover:bg-primary-soft"
+                className="min-h-11 rounded border border-border-strong bg-canvas px-4 py-2 text-sm font-medium text-ink hover:bg-primary-soft"
               >
-                Grant OCR Consent
+                {t.grantOcrConsent}
               </button>
             )}
           </div>
@@ -238,7 +233,7 @@ function PatientRecordsUploadContent() {
         <form onSubmit={handleUpload} className="space-y-4 rounded-lg border border-border bg-surface p-6">
           <div>
             <label htmlFor="record-file" className="mb-2 block text-sm font-medium text-ink">
-              Select photo or PDF (JPEG, PNG, WEBP, PDF · max 10 MB)
+              {t.selectFileLabel}
             </label>
             <input
               id="record-file"
@@ -255,7 +250,7 @@ function PatientRecordsUploadContent() {
             disabled={uploading || !file || !patientId}
             className="min-h-11 w-full rounded bg-primary px-4 py-2 text-base font-medium text-white hover:bg-primary-dark disabled:opacity-60"
           >
-            {uploading ? 'Uploading & verifying...' : 'Upload Record'}
+            {uploading ? t.uploadingButton : t.uploadButton}
           </button>
         </form>
       )}
@@ -265,8 +260,12 @@ function PatientRecordsUploadContent() {
 
 export default function PatientRecordsPage() {
   return (
-    <PortalShell expectedRole="patient" title="Upload Records">
-      {() => <PatientRecordsUploadContent />}
+    <PortalShell
+      expectedRole="patient"
+      title={patientEn.shell.titles.records}
+      titleHi={getPatientCopy('hi').shell.titles.records}
+    >
+      {(actor) => <PatientRecordsUploadContent language={actor.language} />}
     </PortalShell>
   );
 }

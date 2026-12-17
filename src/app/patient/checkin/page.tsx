@@ -3,8 +3,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { PortalShell } from '@/components/PortalShell';
 import { StatusBadge } from '@/components/StatusBadge';
-import { getOfflineSubmitErrorMessage, isDeviceOffline } from '@/lib/i18n';
+import { getOfflineSubmitErrorMessage, getPatientCopy, isDeviceOffline, patientEn } from '@/lib/i18n';
 import { URGENT_SYMPTOMS } from '@/lib/clinical/alerts';
+import type { Language } from '@/types/database';
 
 interface CheckinHistoryItem {
   id: string;
@@ -15,7 +16,8 @@ interface CheckinHistoryItem {
   createdAt: string;
 }
 
-function PatientCheckinContent() {
+function PatientCheckinContent({ language }: { language: Language }) {
+  const t = getPatientCopy(language).checkin;
   const [history, setHistory] = useState<CheckinHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [medicinesTaken, setMedicinesTaken] = useState<'all' | 'most' | 'missed_some' | 'none'>('all');
@@ -71,11 +73,7 @@ function PatientCheckinContent() {
     setUrgentBanner(null);
 
     if (isDeviceOffline()) {
-      setError(
-        getOfflineSubmitErrorMessage(
-          'If you have chest pain, breathlessness, weakness, confusion, or fainting, call 108 / 112 now.'
-        )
-      );
+      setError(getOfflineSubmitErrorMessage(t.offlineUrgentSuffix, language));
       setSubmitting(false);
       return;
     }
@@ -102,16 +100,19 @@ function PatientCheckinContent() {
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json?.message ?? 'Unable to submit check-in');
+        setError(json?.message ?? t.unableToSubmit);
         return;
       }
 
       if (json.callEmergency) {
+        const translatedSymptoms = ((json.urgentSymptoms as string[]) ?? []).map(
+          (sym) => t.symptoms[sym as keyof typeof t.symptoms] ?? sym
+        );
         setUrgentBanner(
-          `Call 108 / 112 now — urgent symptoms reported (${(json.urgentSymptoms as string[]).join(', ')}). Your health worker and doctor have been alerted.`
+          t.urgentBannerTemplate.replace('{symptoms}', translatedSymptoms.join(', '))
         );
       } else {
-        setSuccess('7-day check-in submitted. Your doctor will see this on your summary.');
+        setSuccess(t.submitSuccess);
       }
 
       setSideEffectsText('');
@@ -120,11 +121,7 @@ function PatientCheckinContent() {
       setAlertFollowup('');
       await loadHistory();
     } catch {
-      setError(
-        getOfflineSubmitErrorMessage(
-          'If you have chest pain, breathlessness, weakness, confusion, or fainting, call 108 / 112 now.'
-        )
-      );
+      setError(getOfflineSubmitErrorMessage(t.offlineUrgentSuffix, language));
     } finally {
       setSubmitting(false);
     }
@@ -134,16 +131,16 @@ function PatientCheckinContent() {
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="rounded-lg border border-status-urgent/40 bg-status-urgent-bg p-4">
         <p className="font-semibold text-status-urgent">
-          Urgent symptoms? Call <a href="tel:108" className="underline">108</a> /{' '}
-          <a href="tel:112" className="underline">112</a> right away.
+          {t.emergencyPrefix} <a href="tel:108" className="underline">108</a> {t.emergencyOr}{' '}
+          <a href="tel:112" className="underline">112</a> {t.emergencySuffix}
         </p>
       </div>
 
       {urgentBanner && (
         <div className="rounded-lg border-2 border-status-urgent bg-status-urgent-bg p-5">
           <div className="mb-2 flex items-center gap-2">
-            <StatusBadge tone="urgent" label="URGENT SYMPTOMS" />
-            <span className="text-lg font-semibold text-status-urgent">Call 108 / 112 now</span>
+            <StatusBadge tone="urgent" label={t.urgentBadge} />
+            <span className="text-lg font-semibold text-status-urgent">{t.callNow}</span>
           </div>
           <p className="text-base text-ink">{urgentBanner}</p>
         </div>
@@ -161,11 +158,11 @@ function PatientCheckinContent() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-border bg-surface p-6">
-        <h1 className="text-xl font-semibold text-ink">7-Day Health Check-in</h1>
+        <h1 className="text-xl font-semibold text-ink">{t.formTitle}</h1>
 
         <div>
           <label htmlFor="ci-meds" className="mb-1 block text-sm font-medium text-ink">
-            1. Did you take your prescribed medicines this week?
+            {t.q1Label}
           </label>
           <select
             id="ci-meds"
@@ -173,43 +170,41 @@ function PatientCheckinContent() {
             onChange={(e) => setMedicinesTaken(e.target.value as 'all' | 'most' | 'missed_some' | 'none')}
             className="min-h-11 w-full rounded-md border border-border bg-surface px-3 text-base text-ink"
           >
-            <option value="all">Yes, took all doses</option>
-            <option value="most">Took most doses</option>
-            <option value="missed_some">Missed several doses</option>
-            <option value="none">Did not take medicines</option>
+            <option value="all">{t.q1Options.all}</option>
+            <option value="most">{t.q1Options.most}</option>
+            <option value="missed_some">{t.q1Options.missed_some}</option>
+            <option value="none">{t.q1Options.none}</option>
           </select>
         </div>
 
         <div>
           <label htmlFor="ci-side" className="mb-1 block text-sm font-medium text-ink">
-            2. Any side effects? (comma separated, optional)
+            {t.q2Label}
           </label>
           <input
             id="ci-side"
             type="text"
             value={sideEffectsText}
             onChange={(e) => setSideEffectsText(e.target.value)}
-            placeholder="e.g. mild dizziness, nausea"
+            placeholder={t.q2Placeholder}
             className="min-h-11 w-full rounded-md border border-border bg-surface px-3 text-base text-ink"
           />
         </div>
 
         <div>
-          <p className="mb-2 text-sm font-medium text-ink">
-            3. Are you having any of these urgent symptoms?
-          </p>
+          <p className="mb-2 text-sm font-medium text-ink">{t.q3Label}</p>
           <div className="flex flex-wrap gap-2">
             {URGENT_SYMPTOMS.map((symptom) => (
               <label
                 key={symptom}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border bg-canvas px-3 text-sm text-ink"
+                className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border bg-canvas px-3 py-1.5 text-sm text-ink"
               >
                 <input
                   type="checkbox"
                   checked={selectedSymptoms.includes(symptom)}
                   onChange={() => toggleSymptom(symptom)}
                 />
-                <span>{symptom}</span>
+                <span>{t.symptoms[symptom as keyof typeof t.symptoms] ?? symptom}</span>
               </label>
             ))}
           </div>
@@ -217,7 +212,7 @@ function PatientCheckinContent() {
 
         <div>
           <label htmlFor="ci-new" className="mb-1 block text-sm font-medium text-ink">
-            4. Any new health problems or notes?
+            {t.q4Label}
           </label>
           <textarea
             id="ci-new"
@@ -230,7 +225,7 @@ function PatientCheckinContent() {
 
         <div>
           <label htmlFor="ci-alert" className="mb-1 block text-sm font-medium text-ink">
-            5. If you had an alert recently, what happened?
+            {t.q5Label}
           </label>
           <input
             id="ci-alert"
@@ -244,24 +239,27 @@ function PatientCheckinContent() {
         <button
           type="submit"
           disabled={submitting}
-          className="min-h-11 w-full rounded-md bg-primary px-4 text-base font-medium text-white disabled:opacity-60"
+          className="min-h-11 w-full rounded-md bg-primary px-4 py-2 text-base font-medium text-white disabled:opacity-60"
         >
-          {submitting ? 'Submitting...' : 'Submit Weekly Check-in'}
+          {submitting ? t.submitting : t.submitButton}
         </button>
       </form>
 
       <div className="space-y-3">
-        <h2 className="text-lg font-semibold text-ink">Past Check-ins</h2>
+        <h2 className="text-lg font-semibold text-ink">{t.historyTitle}</h2>
         {loading ? (
-          <p className="text-sm text-muted">Loading check-ins...</p>
+          <p className="text-sm text-muted">{t.loadingHistory}</p>
         ) : history.length === 0 ? (
-          <p className="text-sm text-muted">No check-ins submitted yet.</p>
+          <p className="text-sm text-muted">{t.noHistory}</p>
         ) : (
           history.map((c) => (
             <div key={c.id} className="rounded-lg border border-border bg-surface p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-medium text-ink">{c.dueOn}</span>
-                <StatusBadge tone="ok" label={c.status} />
+                <StatusBadge
+                  tone="ok"
+                  label={t.checkinStatus[c.status as keyof typeof t.checkinStatus] ?? c.status}
+                />
               </div>
               {c.summary && <p className="mt-1 text-sm text-muted">{c.summary}</p>}
             </div>
@@ -274,8 +272,12 @@ function PatientCheckinContent() {
 
 export default function PatientCheckinPage() {
   return (
-    <PortalShell expectedRole="patient" title="Weekly Check-in">
-      {() => <PatientCheckinContent />}
+    <PortalShell
+      expectedRole="patient"
+      title={patientEn.shell.titles.checkin}
+      titleHi={getPatientCopy('hi').shell.titles.checkin}
+    >
+      {(actor) => <PatientCheckinContent language={actor.language} />}
     </PortalShell>
   );
 }

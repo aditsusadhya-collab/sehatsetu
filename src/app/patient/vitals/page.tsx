@@ -3,8 +3,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { PortalShell } from '@/components/PortalShell';
 import { StatusBadge } from '@/components/StatusBadge';
-import { getOfflineSubmitErrorMessage, isDeviceOffline } from '@/lib/i18n';
-import { RECORDED_ONLY_VITAL_NOTE, type VitalType } from '@/lib/clinical/alerts';
+import { getOfflineSubmitErrorMessage, getPatientCopy, isDeviceOffline, patientEn } from '@/lib/i18n';
+import type { VitalType } from '@/lib/clinical/alerts';
+import type { Language } from '@/types/database';
 
 interface VitalRow {
   id: string;
@@ -16,7 +17,8 @@ interface VitalRow {
   measuredAt: string;
 }
 
-function PatientVitalsContent() {
+function PatientVitalsContent({ language }: { language: Language }) {
+  const t = getPatientCopy(language).vitals;
   const [patientId, setPatientId] = useState<string | null>(null);
   const [vitals, setVitals] = useState<VitalRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -31,12 +33,17 @@ function PatientVitalsContent() {
   const [success, setSuccess] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
+    const errCopy = getPatientCopy(language).vitals;
     try {
       const pRes = await fetch('/api/v1/patients?limit=1', { cache: 'no-store' });
       const pJson = await pRes.json();
+      if (!pRes.ok) {
+        setError(pJson?.message ?? errCopy.unableToLoad);
+        return;
+      }
       const pid = pJson.items?.[0]?.id as string | undefined;
       if (!pid) {
-        setError('Patient profile not found');
+        setError(errCopy.noProfile);
         return;
       }
       setError(null);
@@ -47,11 +54,11 @@ function PatientVitalsContent() {
         setVitals((vJson.items ?? []) as VitalRow[]);
       }
     } catch {
-      setError('Network unavailable. If you feel unwell, call 108 or 112 right away.');
+      setError(errCopy.networkUnavailableLoad);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [language]);
 
   useEffect(() => {
     let active = true;
@@ -78,11 +85,7 @@ function PatientVitalsContent() {
     setUrgentBanner(null);
 
     if (isDeviceOffline()) {
-      setError(
-        getOfflineSubmitErrorMessage(
-          'Call 108 or 112 right away if you have urgent symptoms or high readings.'
-        )
-      );
+      setError(getOfflineSubmitErrorMessage(t.offlineUrgentSuffix, language));
       setSubmitting(false);
       return;
     }
@@ -118,30 +121,38 @@ function PatientVitalsContent() {
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json?.message ?? 'Unable to save reading');
+        setError(json?.message ?? t.unableToSave);
         return;
       }
       if (json.callEmergency) {
         setUrgentBanner(
-          `${json.emergencyMessage ?? 'Call 108 / 112 now'} — ${json.reason ?? 'Urgent reading detected'}. Your health worker and doctor have been alerted.`
+          t.urgentAlertMessageTemplate
+            .replace(
+              '{emergencyMessage}',
+              language === 'hi' ? t.callNow : String(json.emergencyMessage ?? t.callNow)
+            )
+            .replace('{reason}', String(json.reason ?? t.urgentReadingFallback))
         );
       } else if (json.severity === 'watch') {
-        setSuccess(`Watch alert raised: ${json.reason ?? 'Monitoring notice recorded'}.`);
+        setSuccess(
+          t.watchAlertTemplate.replace('{reason}', String(json.reason ?? t.watchNoticeFallback))
+        );
       } else if (json.evaluated === false) {
-        setSuccess(`Reading saved (${json.evaluationNote ?? RECORDED_ONLY_VITAL_NOTE}).`);
+        setSuccess(
+          t.recordedOnlySavedTemplate.replace(
+            '{note}',
+            language === 'hi' ? t.recordedOnlyNote : String(json.evaluationNote ?? t.recordedOnlyNote)
+          )
+        );
       } else {
-        setSuccess('Reading recorded safely.');
+        setSuccess(t.readingSavedOk);
       }
       setSystolic('');
       setDiastolic('');
       setValue('');
       await loadData();
     } catch {
-      setError(
-        getOfflineSubmitErrorMessage(
-          'Call 108 or 112 right away if you have urgent symptoms or high readings.'
-        )
-      );
+      setError(getOfflineSubmitErrorMessage(t.offlineUrgentSuffix, language));
     } finally {
       setSubmitting(false);
     }
@@ -152,19 +163,17 @@ function PatientVitalsContent() {
       {/* Always-visible emergency banner; /emergency helpline numbers work offline */}
       <div className="rounded-lg border border-status-urgent/40 bg-status-urgent-bg p-4">
         <p className="font-semibold text-status-urgent">
-          Emergency? Call <a href="tel:108" className="underline">108</a> or{' '}
-          <a href="tel:112" className="underline">112</a> now.
+          {t.emergencyPrefix} <a href="tel:108" className="underline">108</a> {t.emergencyOr}{' '}
+          <a href="tel:112" className="underline">112</a> {t.emergencySuffix}
         </p>
-        <p className="text-xs text-ink">
-          Urgent thresholds (demo default, pending clinician review): BP &ge; 180/120 mmHg · Glucose &lt; 70 or &gt; 300 mg/dL · SpO2 &lt; 92% · Temp &ge; 39.5 &deg;C (103.1 &deg;F).
-        </p>
+        <p className="text-xs text-ink">{t.thresholdsNote}</p>
       </div>
 
       {urgentBanner && (
         <div className="rounded-lg border-2 border-status-urgent bg-status-urgent-bg p-5">
           <div className="mb-2 flex items-center gap-2">
-            <StatusBadge tone="urgent" label="URGENT ALERT" />
-            <span className="text-lg font-semibold text-status-urgent">Call 108 / 112 now</span>
+            <StatusBadge tone="urgent" label={t.urgentBadge} />
+            <span className="text-lg font-semibold text-status-urgent">{t.callNow}</span>
           </div>
           <p className="text-base text-ink">{urgentBanner}</p>
         </div>
@@ -182,11 +191,11 @@ function PatientVitalsContent() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4 rounded-lg border border-border bg-surface p-6">
-        <h1 className="text-xl font-semibold text-ink">Add Vital Reading</h1>
+        <h1 className="text-xl font-semibold text-ink">{t.formTitle}</h1>
 
         <div>
           <label htmlFor="vital-type" className="mb-1 block text-sm font-medium text-ink">
-            Measurement Type
+            {t.measurementTypeLabel}
           </label>
           <select
             id="vital-type"
@@ -194,22 +203,26 @@ function PatientVitalsContent() {
             onChange={(e) => setVitalType(e.target.value as VitalType)}
             className="min-h-11 w-full rounded-md border border-border bg-surface px-3 text-base text-ink"
           >
-            <option value="bp">Blood Pressure (mmHg)</option>
-            <option value="blood_glucose">Blood Glucose (mg/dL)</option>
-            <option value="temperature">Temperature (&deg;F / &deg;C)</option>
-            <option value="spo2">Oxygen SpO2 (%)</option>
-            <option value="heart_rate">Heart Rate (bpm) — {RECORDED_ONLY_VITAL_NOTE}</option>
-            <option value="weight">Weight (kg) — {RECORDED_ONLY_VITAL_NOTE}</option>
+            <option value="bp">{t.types.bp}</option>
+            <option value="blood_glucose">{t.types.blood_glucose}</option>
+            <option value="temperature">{t.types.temperature}</option>
+            <option value="spo2">{t.types.spo2}</option>
+            <option value="heart_rate">
+              {t.types.heart_rate} — {t.recordedOnlyNote}
+            </option>
+            <option value="weight">
+              {t.types.weight} — {t.recordedOnlyNote}
+            </option>
           </select>
           {(vitalType === 'heart_rate' || vitalType === 'weight') && (
-            <p className="mt-1 text-xs text-muted">{RECORDED_ONLY_VITAL_NOTE}</p>
+            <p className="mt-1 text-xs text-muted">{t.recordedOnlyNote}</p>
           )}
         </div>
 
         {vitalType === 'temperature' && (
           <div>
             <label htmlFor="temp-unit" className="mb-1 block text-sm font-medium text-ink">
-              Temperature Unit
+              {t.tempUnitLabel}
             </label>
             <select
               id="temp-unit"
@@ -217,8 +230,8 @@ function PatientVitalsContent() {
               onChange={(e) => setTempUnit(e.target.value as 'F' | 'C')}
               className="min-h-11 w-full rounded-md border border-border bg-surface px-3 text-base text-ink"
             >
-              <option value="F">Fahrenheit (&deg;F)</option>
-              <option value="C">Celsius (&deg;C)</option>
+              <option value="F">{t.fahrenheit}</option>
+              <option value="C">{t.celsius}</option>
             </select>
           </div>
         )}
@@ -227,7 +240,7 @@ function PatientVitalsContent() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="bp-sys" className="mb-1 block text-sm font-medium text-ink">
-                Systolic (top number)
+                {t.systolicLabel}
               </label>
               <input
                 id="bp-sys"
@@ -237,13 +250,13 @@ function PatientVitalsContent() {
                 max={320}
                 value={systolic}
                 onChange={(e) => setSystolic(e.target.value)}
-                placeholder="e.g. 120"
+                placeholder={t.systolicPlaceholder}
                 className="min-h-11 w-full rounded-md border border-border bg-surface px-3 text-base text-ink"
               />
             </div>
             <div>
               <label htmlFor="bp-dia" className="mb-1 block text-sm font-medium text-ink">
-                Diastolic (bottom number)
+                {t.diastolicLabel}
               </label>
               <input
                 id="bp-dia"
@@ -253,7 +266,7 @@ function PatientVitalsContent() {
                 max={220}
                 value={diastolic}
                 onChange={(e) => setDiastolic(e.target.value)}
-                placeholder="e.g. 80"
+                placeholder={t.diastolicPlaceholder}
                 className="min-h-11 w-full rounded-md border border-border bg-surface px-3 text-base text-ink"
               />
             </div>
@@ -261,7 +274,7 @@ function PatientVitalsContent() {
         ) : (
           <div>
             <label htmlFor="vital-val" className="mb-1 block text-sm font-medium text-ink">
-              Value
+              {t.valueLabel}
             </label>
             <input
               id="vital-val"
@@ -278,38 +291,46 @@ function PatientVitalsContent() {
         <button
           type="submit"
           disabled={submitting || !patientId}
-          className="min-h-11 w-full rounded-md bg-primary px-4 text-base font-medium text-white disabled:opacity-60"
+          className="min-h-11 w-full rounded-md bg-primary px-4 py-2 text-base font-medium text-white disabled:opacity-60"
         >
-          {submitting ? 'Checking & Saving...' : 'Save Reading'}
+          {submitting ? t.submitting : t.submitButton}
         </button>
       </form>
 
       <div className="space-y-3">
-        <h2 className="text-lg font-semibold text-ink">Recent Readings</h2>
+        <h2 className="text-lg font-semibold text-ink">{t.recentReadingsTitle}</h2>
         {loading ? (
           <div className="rounded-lg border border-border bg-surface p-4 text-sm text-muted">
-            Loading readings...
+            {t.loadingReadings}
           </div>
         ) : vitals.length === 0 ? (
           <div className="rounded-lg border border-border bg-surface p-4 text-sm text-muted">
-            No readings recorded yet.
+            {t.noReadings}
           </div>
         ) : (
-          vitals.map((v) => (
-            <div key={v.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface p-4">
-              <div>
-                <span className="font-medium text-ink">
-                  {v.type === 'bp'
-                    ? `BP: ${v.systolic}/${v.diastolic} ${v.unit}`
-                    : `${v.type}: ${v.value} ${v.unit}`}
+          vitals.map((v) => {
+            const typeLabel = t.shortTypes[v.type as keyof typeof t.shortTypes] ?? v.type;
+            return (
+              <div
+                key={v.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface p-4"
+              >
+                <div>
+                  <span className="font-medium text-ink">
+                    {v.type === 'bp'
+                      ? `${t.shortTypes.bp}: ${v.systolic}/${v.diastolic} ${v.unit}`
+                      : `${typeLabel}: ${v.value} ${v.unit}`}
+                  </span>
+                  {(v.type === 'heart_rate' || v.type === 'weight') && (
+                    <p className="text-xs text-muted">{t.recordedOnlyNote}</p>
+                  )}
+                </div>
+                <span className="text-xs text-muted">
+                  {new Date(v.measuredAt).toLocaleString(language === 'hi' ? 'hi-IN' : 'en-IN')}
                 </span>
-                {(v.type === 'heart_rate' || v.type === 'weight') && (
-                  <p className="text-xs text-muted">{RECORDED_ONLY_VITAL_NOTE}</p>
-                )}
               </div>
-              <span className="text-xs text-muted">{new Date(v.measuredAt).toLocaleString()}</span>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
     </div>
@@ -318,8 +339,12 @@ function PatientVitalsContent() {
 
 export default function PatientVitalsPage() {
   return (
-    <PortalShell expectedRole="patient" title="Add Reading">
-      {() => <PatientVitalsContent />}
+    <PortalShell
+      expectedRole="patient"
+      title={patientEn.shell.titles.vitals}
+      titleHi={getPatientCopy('hi').shell.titles.vitals}
+    >
+      {(actor) => <PatientVitalsContent language={actor.language} />}
     </PortalShell>
   );
 }

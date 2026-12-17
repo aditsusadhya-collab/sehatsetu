@@ -1,5 +1,24 @@
 import { BRAND } from '@/lib/brand';
 import type { Language } from '@/types/database';
+import {
+  getPatientCopy,
+  LANGUAGE_STORAGE_KEY,
+  patientEn,
+  patientHi,
+  readStoredLanguage,
+  wrapWithEnglishFallback,
+  writeStoredLanguage,
+} from '@/lib/patient-i18n';
+
+export {
+  getPatientCopy,
+  LANGUAGE_STORAGE_KEY,
+  patientEn,
+  patientHi,
+  readStoredLanguage,
+  wrapWithEnglishFallback,
+  writeStoredLanguage,
+};
 
 export const copy = {
   en: {
@@ -212,8 +231,12 @@ export function isDeviceOffline(onlineFlag: boolean | undefined = typeof navigat
   return onlineFlag === false;
 }
 
-export function getOfflineSubmitErrorMessage(urgentSuffix?: string): string {
-  return urgentSuffix ? `${OFFLINE_NOT_SAVED_MESSAGE} ${urgentSuffix}` : OFFLINE_NOT_SAVED_MESSAGE;
+export function getOfflineSubmitErrorMessage(
+  urgentSuffix?: string,
+  lang: Language = 'en'
+): string {
+  const base = lang === 'hi' ? OFFLINE_NOT_SAVED_MESSAGE_HI : OFFLINE_NOT_SAVED_MESSAGE;
+  return urgentSuffix ? `${base} ${urgentSuffix}` : base;
 }
 
 export function getCopy(lang: Language) {

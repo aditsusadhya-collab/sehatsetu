@@ -12,6 +12,7 @@ import { useMotionSettings } from '@/components/motion/MotionProvider';
 import { MfaGate } from '@/components/MfaGate';
 import { PortalFooter } from '@/components/PortalFooter';
 import { StatusBadge } from '@/components/StatusBadge';
+import { getPatientCopy, readStoredLanguage, writeStoredLanguage } from '@/lib/i18n';
 
 export interface CurrentActor {
   userId: string;
@@ -65,14 +66,16 @@ const ROLE_NAV_LINKS: Record<
 interface PortalShellProps {
   expectedRole: UserRole;
   title: string;
+  titleHi?: string;
   children: (actor: CurrentActor) => React.ReactNode;
 }
 
-export function PortalShell({ expectedRole, title, children }: PortalShellProps) {
+export function PortalShell({ expectedRole, title, titleHi, children }: PortalShellProps) {
   const router = useRouter();
   const pathname = usePathname();
   const { lowData, toggleLowData } = useMotionSettings();
   const [actor, setActor] = useState<CurrentActor | null>(null);
+  const [storedLang, setStoredLang] = useState<'en' | 'hi'>('en');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -87,13 +90,16 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
       }
       const data = await res.json();
       if (!res.ok) {
-        setError(data?.message ?? 'Unable to load account');
+        setError(data?.message ?? getPatientCopy(readStoredLanguage() ?? 'en').shell.unableToLoadAccount);
         return;
       }
+      const loadedActor = data as CurrentActor;
       setError(null);
-      setActor(data as CurrentActor);
+      setActor(loadedActor);
+      setStoredLang(loadedActor.language);
+      writeStoredLanguage(loadedActor.language);
     } catch {
-      setError('Network error while checking your session');
+      setError(getPatientCopy(readStoredLanguage() ?? 'en').shell.networkErrorSession);
     } finally {
       setLoading(false);
     }
@@ -102,7 +108,10 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
   useEffect(() => {
     let active = true;
     Promise.resolve().then(() => {
-      if (active) void fetchActor();
+      if (!active) return;
+      const saved = readStoredLanguage();
+      if (saved) setStoredLang(saved);
+      void fetchActor();
     });
     return () => {
       active = false;
@@ -129,6 +138,8 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
     const next = actor.language === 'en' ? 'hi' : 'en';
     setLangBusy(true);
     try {
+      writeStoredLanguage(next);
+      setStoredLang(next);
       const res = await fetch('/api/v1/auth/language', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -144,7 +155,16 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
 
   const navLinks = ROLE_NAV_LINKS[expectedRole] ?? [];
   const activeNav = navLinks.find((item) => item.href === pathname);
-  const lang = actor?.language ?? 'en';
+  const lang = actor?.language ?? storedLang;
+  const isPatientPortal = expectedRole === 'patient';
+  const shellCopy = getPatientCopy(isPatientPortal ? lang : 'en').shell;
+  const displayTitle = isPatientPortal && lang === 'hi' && titleHi ? titleHi : title;
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = lang;
+    }
+  }, [lang]);
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
@@ -160,7 +180,7 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
                 </span>
               </Link>
               <span className="rounded border border-white/25 bg-white/10 px-2 py-0.5 text-xs font-medium text-white">
-                {title}
+                {displayTitle}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -170,7 +190,7 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
                 aria-pressed={lowData}
                 className="inline-flex min-h-11 items-center rounded border border-white/30 bg-white/10 px-2.5 text-xs text-white hover:bg-white/20"
               >
-                {lowData ? 'Low Data: On' : 'Low Data: Off'}
+                {lowData ? shellCopy.lowDataOn : shellCopy.lowDataOff}
               </button>
               {actor && (
                 <button
@@ -209,7 +229,7 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
         </div>
 
         {navLinks.length > 0 && (
-          <nav aria-label="Portal section navigation" className="border-t border-border bg-canvas">
+          <nav aria-label={shellCopy.sectionNavAria} className="border-t border-border bg-canvas">
             <div className="mx-auto flex max-w-5xl flex-wrap gap-2 px-4 py-2">
               {navLinks.map((item) => {
                 const active = pathname === item.href;
@@ -217,7 +237,7 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`inline-flex min-h-11 items-center gap-1.5 rounded px-3 text-sm font-medium ${
+                    className={`inline-flex min-h-11 items-center gap-1.5 rounded px-3 py-1.5 text-sm font-medium ${
                       active
                         ? 'bg-primary text-white'
                         : 'border border-border bg-surface text-ink hover:bg-primary-soft'
@@ -234,7 +254,7 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
       </header>
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
-        <nav aria-label="Breadcrumb" className="mb-4 text-xs text-muted">
+        <nav aria-label={shellCopy.breadcrumbAria} className="mb-4 text-xs text-muted">
           <ol className="flex flex-wrap items-center gap-1.5">
             <li>
               <Link href="/" className="underline hover:text-ink">
@@ -243,7 +263,7 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
             </li>
             <li aria-hidden="true">/</li>
             <li>
-              <span>{title}</span>
+              <span>{displayTitle}</span>
             </li>
             {activeNav && (
               <>
@@ -270,7 +290,7 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
               onClick={retryLoadActor}
               className="min-h-11 rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary-dark"
             >
-              Retry
+              {shellCopy.retry}
             </button>
           </div>
         )}
@@ -278,17 +298,17 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
         {!loading && !error && actor && actor.role !== expectedRole && (
           <div className="rounded-md border border-status-urgent/35 bg-surface p-6">
             <div className="mb-2 flex flex-wrap items-center gap-2">
-              <StatusBadge tone="urgent" label="Access Denied" />
-              <h1 className="font-serif text-lg font-semibold text-ink">Wrong portal for your role</h1>
+              <StatusBadge tone="urgent" label={shellCopy.accessDenied} />
+              <h1 className="font-serif text-lg font-semibold text-ink">{shellCopy.wrongPortal}</h1>
             </div>
             <p className="mb-4 text-base text-muted">
-              You are signed in as <span className="font-medium text-ink">{actor.role}</span>.
+              {shellCopy.signedInAs} <span className="font-medium text-ink">{actor.role}</span>.
             </p>
             <Link
               href={`/${actor.role === 'health_worker' ? 'health-worker' : actor.role}`}
               className="inline-flex min-h-11 items-center rounded bg-primary px-4 py-2 text-sm text-white hover:bg-primary-dark"
             >
-              Go to your portal
+              {shellCopy.goToPortal}
             </Link>
           </div>
         )}
@@ -298,14 +318,12 @@ export function PortalShell({ expectedRole, title, children }: PortalShellProps)
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <StatusBadge
                 tone={actor.status === 'pending' ? 'warn' : 'urgent'}
-                label={actor.status === 'pending' ? 'Pending Approval' : 'Suspended'}
+                label={actor.status === 'pending' ? shellCopy.pendingApproval : shellCopy.suspended}
               />
-              <h1 className="font-serif text-lg font-semibold text-ink">Account Not Active</h1>
+              <h1 className="font-serif text-lg font-semibold text-ink">{shellCopy.accountNotActive}</h1>
             </div>
             <p className="text-base text-muted">
-              {actor.status === 'pending'
-                ? 'Your staff account is inactive until an administrator approves your registration and assigns your villages.'
-                : 'Your account has been suspended. Please contact your administrator.'}
+              {actor.status === 'pending' ? shellCopy.pendingDesc : shellCopy.suspendedDesc}
             </p>
           </div>
         )}

@@ -3,7 +3,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { PortalShell } from '@/components/PortalShell';
 import { StatusBadge } from '@/components/StatusBadge';
-import { getOfflineSubmitErrorMessage, isDeviceOffline } from '@/lib/i18n';
+import { getOfflineSubmitErrorMessage, getPatientCopy, isDeviceOffline, patientEn } from '@/lib/i18n';
+import type { Language } from '@/types/database';
 
 interface ReminderItem {
   doseLogId: string;
@@ -29,7 +30,8 @@ interface DeliveryRequestRow {
   createdAt: string;
 }
 
-function PatientMedicinesContent() {
+function PatientMedicinesContent({ language }: { language: Language }) {
+  const t = getPatientCopy(language).medicines;
   const [items, setItems] = useState<ReminderItem[]>([]);
   const [prescriptions, setPrescriptions] = useState<PrescriptionSummary[]>([]);
   const [deliveries, setDeliveries] = useState<DeliveryRequestRow[]>([]);
@@ -39,6 +41,7 @@ function PatientMedicinesContent() {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const fetchReminders = useCallback(async () => {
+    const errCopy = getPatientCopy(language).medicines;
     try {
       const [remRes, patRes, delRes] = await Promise.all([
         fetch('/api/v1/reminders?limit=30', { cache: 'no-store' }),
@@ -51,7 +54,7 @@ function PatientMedicinesContent() {
         delRes.json(),
       ]);
       if (!remRes.ok) {
-        setError(remJson?.message ?? 'Unable to load medicine reminders');
+        setError(remJson?.message ?? errCopy.unableToLoad);
         return;
       }
       setError(null);
@@ -66,11 +69,11 @@ function PatientMedicinesContent() {
         }
       }
     } catch {
-      setError('Network error loading reminders');
+      setError(errCopy.networkErrorLoad);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [language]);
 
   useEffect(() => {
     let active = true;
@@ -92,7 +95,7 @@ function PatientMedicinesContent() {
     setBusyId(doseLogId);
     setError(null);
     if (isDeviceOffline()) {
-      setError(getOfflineSubmitErrorMessage());
+      setError(getOfflineSubmitErrorMessage(undefined, language));
       setBusyId(null);
       return;
     }
@@ -107,14 +110,14 @@ function PatientMedicinesContent() {
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json?.message ?? 'Unable to save dose');
+        setError(json?.message ?? t.unableToSaveDose);
         return;
       }
       setItems((prev) =>
         prev.map((item) => (item.doseLogId === doseLogId ? { ...item, status } : item))
       );
     } catch {
-      setError(getOfflineSubmitErrorMessage());
+      setError(getOfflineSubmitErrorMessage(undefined, language));
     } finally {
       setBusyId(null);
     }
@@ -125,7 +128,7 @@ function PatientMedicinesContent() {
     setError(null);
     setSuccess(null);
     if (isDeviceOffline()) {
-      setError(getOfflineSubmitErrorMessage());
+      setError(getOfflineSubmitErrorMessage(undefined, language));
       setBusyId(null);
       return;
     }
@@ -140,13 +143,13 @@ function PatientMedicinesContent() {
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json?.message ?? 'Unable to request delivery');
+        setError(json?.message ?? t.unableToRequestDelivery);
         return;
       }
-      setSuccess('Medicine delivery requested from your local village pharmacy.');
+      setSuccess(t.deliverySuccess);
       await loadReminders();
     } catch {
-      setError(getOfflineSubmitErrorMessage());
+      setError(getOfflineSubmitErrorMessage(undefined, language));
     } finally {
       setBusyId(null);
     }
@@ -156,15 +159,15 @@ function PatientMedicinesContent() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface p-5">
         <div>
-          <h1 className="text-xl font-semibold text-ink">Medicine Reminders & Delivery</h1>
-          <p className="text-sm text-muted">Mark scheduled doses or request delivery from your village pharmacy.</p>
+          <h1 className="text-xl font-semibold text-ink">{t.title}</h1>
+          <p className="text-sm text-muted">{t.subtitle}</p>
         </div>
         <button
           type="button"
           onClick={loadReminders}
           className="min-h-11 rounded-md border border-border bg-surface px-4 text-sm text-ink"
         >
-          Refresh
+          {t.refresh}
         </button>
       </div>
 
@@ -181,24 +184,29 @@ function PatientMedicinesContent() {
 
       {!loading && prescriptions.length > 0 && (
         <div className="rounded-lg border border-border bg-surface p-4 space-y-3">
-          <h2 className="text-base font-semibold text-ink">Active Prescriptions</h2>
+          <h2 className="text-base font-semibold text-ink">{t.activePrescriptionsTitle}</h2>
           {prescriptions.map((rx) => {
             const existingDel = deliveries.find((d) => d.prescriptionId === rx.id);
+            const delStatus = existingDel
+              ? t.deliveryStatus[existingDel.status as keyof typeof t.deliveryStatus] ??
+                existingDel.status
+              : '';
             return (
               <div key={rx.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-border bg-canvas p-3">
                 <div className="text-sm text-ink">
-                  {rx.items.map((it) => `${it.genericName} ${it.strength}`).join(', ') || 'Prescription'}
+                  {rx.items.map((it) => `${it.genericName} ${it.strength}`).join(', ') ||
+                    t.prescriptionFallback}
                 </div>
                 {existingDel ? (
-                  <StatusBadge tone="ok" label={`Delivery: ${existingDel.status}`} />
+                  <StatusBadge tone="ok" label={`${t.deliveryPrefix} ${delStatus}`} />
                 ) : (
                   <button
                     type="button"
                     disabled={busyId === rx.id}
                     onClick={() => requestDelivery(rx.id)}
-                    className="min-h-11 rounded-md bg-primary px-3 text-sm font-medium text-white"
+                    className="min-h-11 rounded-md bg-primary px-3 py-2 text-sm font-medium text-white"
                   >
-                    Request Pharmacy Delivery
+                    {t.requestDeliveryButton}
                   </button>
                 )}
               </div>
@@ -209,11 +217,11 @@ function PatientMedicinesContent() {
 
       {loading ? (
         <div className="rounded-lg border border-border bg-surface p-6 text-base text-muted">
-          Loading reminders...
+          {t.loadingReminders}
         </div>
       ) : items.length === 0 ? (
         <div className="rounded-lg border border-border bg-surface p-6 text-base text-muted">
-          No active medicine reminders yet. Prescriptions issued by your doctor will appear here.
+          {t.noReminders}
         </div>
       ) : (
         items.map((item) => (
@@ -224,7 +232,8 @@ function PatientMedicinesContent() {
                   {item.medicineName} ({item.dose})
                 </h2>
                 <p className="text-sm text-muted">
-                  Due: {new Date(item.dueAt).toLocaleString()}
+                  {t.dueLabel}{' '}
+                  {new Date(item.dueAt).toLocaleString(language === 'hi' ? 'hi-IN' : 'en-IN')}
                   {item.instructions ? ` · ${item.instructions}` : ''}
                 </p>
               </div>
@@ -236,7 +245,7 @@ function PatientMedicinesContent() {
                     ? 'urgent'
                     : 'warn'
                 }
-                label={item.status}
+                label={t.doseStatus[item.status] ?? item.status}
               />
             </div>
 
@@ -248,7 +257,7 @@ function PatientMedicinesContent() {
                   onClick={() => markDose(item.doseLogId, 'taken')}
                   className="min-h-11 rounded-md bg-primary px-4 text-sm font-medium text-white disabled:opacity-60"
                 >
-                  Mark Taken
+                  {t.markTaken}
                 </button>
                 <button
                   type="button"
@@ -256,7 +265,7 @@ function PatientMedicinesContent() {
                   onClick={() => markDose(item.doseLogId, 'skipped')}
                   className="min-h-11 rounded-md border border-border bg-canvas px-4 text-sm text-ink disabled:opacity-60"
                 >
-                  Skip
+                  {t.skip}
                 </button>
               </div>
             )}
@@ -269,8 +278,12 @@ function PatientMedicinesContent() {
 
 export default function PatientMedicinesPage() {
   return (
-    <PortalShell expectedRole="patient" title="Medicines">
-      {() => <PatientMedicinesContent />}
+    <PortalShell
+      expectedRole="patient"
+      title={patientEn.shell.titles.medicines}
+      titleHi={getPatientCopy('hi').shell.titles.medicines}
+    >
+      {(actor) => <PatientMedicinesContent language={actor.language} />}
     </PortalShell>
   );
 }
