@@ -135,7 +135,7 @@ function DoctorQueueContent() {
                   )}
                 </div>
                 <p className="mt-1 text-sm text-muted">
-                  {q.villageName} · Last 15d vitals: {q.recentVitals15d} · DOB: {q.dob ?? 'N/A'}
+                  {q.villageName} · Since last visit (15d): {q.recentVitals15d} vitals, {q.urgentAlerts} urgent / {q.watchAlerts} watch alerts · DOB: {q.dob ?? 'N/A'}
                 </p>
               </div>
               <Link

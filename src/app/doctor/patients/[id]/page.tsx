@@ -14,6 +14,7 @@ import {
   formatAllergyWarningText,
   formatUnverifiedAllergyNoticeText,
 } from '@/lib/clinical/allergy-check';
+import { calculatePrescriptionSavings } from '@/lib/pharmacy/savings';
 import { RECORDED_ONLY_VITAL_NOTE } from '@/lib/clinical/alerts';
 
 interface MedicineOption {
@@ -112,6 +113,11 @@ function DoctorPatientWorkspace({
   const [rxItems, setRxItems] = useState<RxDraftItem[]>([]);
   const [ackAllergy, setAckAllergy] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  const rxSavings = useMemo(
+    () => calculatePrescriptionSavings(rxItems, medicines),
+    [rxItems, medicines]
+  );
 
   // Thresholds editor
   const [bpSysUrgent, setBpSysUrgent] = useState('180');
@@ -704,6 +710,16 @@ function DoctorPatientWorkspace({
             </div>
           )}
         </div>
+
+        {rxItems.length > 0 && (
+          <div className="rounded-md border border-status-ok/35 bg-status-ok-bg px-4 py-3 text-sm text-status-ok">
+            <span className="font-semibold">
+              Saves ₹{rxSavings.savingsInr.toFixed(2)} versus market
+            </span>{' '}
+            across {rxSavings.totalUnits} units (clinic ₹{rxSavings.clinicCostInr.toFixed(2)} vs
+            market ₹{rxSavings.marketCostInr.toFixed(2)} — illustrative demo prices).
+          </div>
+        )}
 
         <button
           type="submit"

@@ -27,6 +27,18 @@ export interface AlertRow {
   notification?: AlertNotificationStatus | null;
 }
 
+function formatElapsedSince(isoDate: string, nowMs: number | null): string {
+  if (nowMs === null) return 'just raised';
+  const createdMs = Date.parse(isoDate);
+  if (Number.isNaN(createdMs)) return 'just raised';
+  const diffMin = Math.max(0, Math.floor((nowMs - createdMs) / 60_000));
+  if (diffMin < 1) return 'just now';
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const hours = Math.floor(diffMin / 60);
+  const mins = diffMin % 60;
+  return mins > 0 ? `${hours}h ${mins}m ago` : `${hours}h ago`;
+}
+
 function formatDeliveryLabel(alert: AlertRow): { text: string; delivered: boolean } | null {
   if (alert.notification?.status === 'sent') {
     const channelName =
@@ -69,6 +81,7 @@ export function AlertsQueueView({
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [highlightedAlertId, setHighlightedAlertId] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -94,6 +107,7 @@ export function AlertsQueueView({
         return;
       }
       setError(null);
+      setNowMs(Date.now());
       setAlerts((json.items ?? []) as AlertRow[]);
     } catch {
       setError('Network error loading alerts');
@@ -119,6 +133,10 @@ export function AlertsQueueView({
   }
 
   const { lastUpdatedLabel, intervalSeconds, markUpdated } = useLivePolling(fetchAlerts);
+
+  const urgentBannerAlert = alerts.find(
+    (a) => a.severity === 'urgent' && (a.status === 'open' || a.status === 'escalated')
+  );
 
   async function updateAlert(alertId: string, status: 'acknowledged' | 'resolved') {
     setBusyId(alertId);
@@ -193,6 +211,40 @@ export function AlertsQueueView({
       {success && (
         <div className="rounded-md border border-status-ok/30 bg-status-ok-bg p-4 text-sm text-status-ok">
           {success}
+        </div>
+      )}
+
+      {urgentBannerAlert && (
+        <div
+          role="alert"
+          className="w-full rounded-lg border-2 border-status-urgent bg-status-urgent-bg p-4 text-status-urgent"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <p className="text-xs font-bold uppercase tracking-wide">
+                Urgent Alert · Raised {formatElapsedSince(urgentBannerAlert.createdAt, nowMs)}
+              </p>
+              <p className="text-base font-semibold text-ink">
+                {urgentBannerAlert.patientName} — {urgentBannerAlert.reason}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={busyId === urgentBannerAlert.id}
+                onClick={() => updateAlert(urgentBannerAlert.id, 'acknowledged')}
+                className="min-h-11 rounded-md bg-status-urgent px-5 text-sm font-semibold text-white disabled:opacity-60"
+              >
+                Acknowledge
+              </button>
+              <Link
+                href={`${patientBaseHref}/${urgentBannerAlert.patientId}`}
+                className="inline-flex min-h-11 items-center justify-center rounded-md border border-status-urgent/40 bg-surface px-4 text-sm font-medium text-ink"
+              >
+                Open Patient Record
+              </Link>
+            </div>
+          </div>
         </div>
       )}
 

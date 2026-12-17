@@ -2,9 +2,11 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import type { Language } from '@/types/database';
 import { getCopy } from '@/lib/i18n';
 import { DEMO_CONDITION_COUNT, DEMO_SECTOR_COUNT, VISIT_CYCLE_DAYS } from '@/lib/demo-catalog';
+import { DEMO_ROLE_CONFIG, DEMO_WHITELISTED_ROLES, type DemoRole } from '@/lib/demo-login';
 import { Icon, type IconName } from '@/components/Icon';
 import { FadeContent } from '@/components/motion/FadeContent';
 import {
@@ -23,14 +25,41 @@ export function LandingPageClient({
   sectorCount = DEMO_SECTOR_COUNT,
   visitCycleDays = VISIT_CYCLE_DAYS,
   conditionCount = DEMO_CONDITION_COUNT,
+  demoMode = false,
 }: {
   escalationMinutes: number;
   sectorCount?: number;
   visitCycleDays?: number;
   conditionCount?: number;
+  demoMode?: boolean;
 }) {
+  const router = useRouter();
   const [lang, setLang] = useState<Language>('en');
+  const [demoLoadingRole, setDemoLoadingRole] = useState<DemoRole | null>(null);
+  const [demoError, setDemoError] = useState<string | null>(null);
   const t = getCopy(lang);
+
+  async function handleDemoLogin(role: DemoRole) {
+    setDemoLoadingRole(role);
+    setDemoError(null);
+    try {
+      const res = await fetch('/api/v1/auth/demo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setDemoError(json?.message ?? 'Unable to open demo account');
+        return;
+      }
+      router.push(typeof json.redirectTo === 'string' ? json.redirectTo : DEMO_ROLE_CONFIG[role].redirectTo);
+    } catch {
+      setDemoError('Network error while starting demo session');
+    } finally {
+      setDemoLoadingRole(null);
+    }
+  }
 
   const notices =
     lang === 'hi'
@@ -118,6 +147,57 @@ export function LandingPageClient({
         </section>
 
         <VillageClusterMap lang={lang} />
+
+        {demoMode && (
+          <section
+            aria-label={lang === 'hi' ? 'डेमो आज़माएँ' : 'Try the demo'}
+            className="rounded-md border border-primary/35 bg-primary-soft/60 p-5"
+          >
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-serif text-xl font-semibold text-primary-dark">
+                {lang === 'hi' ? 'डेमो आज़माएँ (फ़िक्शनल डेटा)' : 'Try the demo (fictional data)'}
+              </h2>
+              <span className="text-xs text-muted">
+                {lang === 'hi'
+                  ? 'डॉक्टर व एडमिन लॉगिन TOTP से सुरक्षित हैं'
+                  : 'Doctor and admin portals stay TOTP-protected'}
+              </span>
+            </div>
+            {demoError && (
+              <p className="mb-3 rounded border border-status-urgent/30 bg-status-urgent-bg px-3 py-2 text-sm text-status-urgent">
+                {demoError}
+              </p>
+            )}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {DEMO_WHITELISTED_ROLES.map((role) => {
+                const cfg = DEMO_ROLE_CONFIG[role];
+                const isBusy = demoLoadingRole === role;
+                return (
+                  <button
+                    key={role}
+                    type="button"
+                    disabled={demoLoadingRole !== null}
+                    onClick={() => handleDemoLogin(role)}
+                    className="min-h-11 rounded border border-border-strong bg-surface p-3.5 text-left transition-colors hover:border-primary hover:bg-canvas disabled:opacity-60"
+                  >
+                    <span className="block font-medium text-primary-dark">
+                      {isBusy
+                        ? lang === 'hi'
+                          ? 'खुल रहा है...'
+                          : 'Opening...'
+                        : lang === 'hi'
+                        ? cfg.labelHi
+                        : cfg.labelEn}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-muted">
+                      {lang === 'hi' ? cfg.subtitleHi : cfg.subtitleEn}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         <FadeContent duration={0.28} delay={0.08}>
           <section>
