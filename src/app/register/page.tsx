@@ -23,6 +23,14 @@ type RegisterRole = 'patient' | 'health_worker' | 'doctor' | 'pharmacist';
 function RegisterFormContent() {
   const searchParams = useSearchParams();
   const initialVillageParam = searchParams.get('villageId') ?? '';
+  const rawRoleParam = searchParams.get('role');
+  const initialRole: RegisterRole =
+    rawRoleParam === 'health_worker' ||
+    rawRoleParam === 'doctor' ||
+    rawRoleParam === 'pharmacist' ||
+    rawRoleParam === 'patient'
+      ? rawRoleParam
+      : 'patient';
 
   const [lang, setLang] = useState<Language>('en');
   const t = getCopy(lang);
@@ -31,7 +39,7 @@ function RegisterFormContent() {
   const [villagesLoading, setVillagesLoading] = useState(true);
   const [villagesError, setVillagesError] = useState<string | null>(null);
 
-  const [role, setRole] = useState<RegisterRole>('patient');
+  const [role, setRole] = useState<RegisterRole>(initialRole);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');

@@ -4,7 +4,6 @@ import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { Language, UserRole } from '@/types/database';
-import type { SafeDemoAccountCard } from '@/lib/demo-accounts';
 import { BRAND } from '@/lib/brand';
 import { getCopy } from '@/lib/i18n';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -17,13 +16,7 @@ function portalPathForRole(role: UserRole): string {
   return `/${role}`;
 }
 
-function LoginFormContent({
-  demoMode,
-  demoAccounts,
-}: {
-  demoMode: boolean;
-  demoAccounts: readonly SafeDemoAccountCard[];
-}) {
+function LoginFormContent({ demoMode }: { demoMode: boolean }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const pendingFlag = searchParams.get('pending') === '1';
@@ -139,7 +132,7 @@ function LoginFormContent({
             </div>
           )}
 
-          {demoMode && <DemoLoginPanel accounts={demoAccounts} lang={lang} />}
+          {demoMode && <DemoLoginPanel lang={lang} />}
 
           {demoMode ? (
             <details className="rounded border border-border bg-canvas p-4">
@@ -166,13 +159,7 @@ function LoginFormContent({
   );
 }
 
-export function LoginFormClient({
-  demoMode,
-  demoAccounts,
-}: {
-  demoMode: boolean;
-  demoAccounts: readonly SafeDemoAccountCard[];
-}) {
+export function LoginFormClient({ demoMode }: { demoMode: boolean }) {
   return (
     <Suspense
       fallback={
@@ -181,7 +168,7 @@ export function LoginFormClient({
         </div>
       }
     >
-      <LoginFormContent demoMode={demoMode} demoAccounts={demoAccounts} />
+      <LoginFormContent demoMode={demoMode} />
     </Suspense>
   );
 }

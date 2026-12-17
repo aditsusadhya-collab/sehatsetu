@@ -24,6 +24,7 @@ export interface CurrentActor {
   staffVerifiedAt: string | null;
   mfaRequired: boolean;
   division?: string | null;
+  displayCode?: string | null;
   patientCode?: string | null;
   demoMode?: boolean;
 }
@@ -185,14 +186,19 @@ export function PortalShell({ expectedRole, title, titleHi, children }: PortalSh
               <span className="rounded border border-white/25 bg-white/10 px-2 py-0.5 text-xs font-medium text-white">
                 {displayTitle}
               </span>
+              {actor && (
+                <span className="rounded border border-white/25 bg-white/10 px-2 py-0.5 text-xs font-medium text-white">
+                  {actor.fullName}
+                </span>
+              )}
               {actor?.division && (
                 <span className="rounded border border-white/20 bg-white/10 px-2 py-0.5 text-xs text-white/95">
                   {actor.division}
                 </span>
               )}
-              {actor?.patientCode && (
+              {(actor?.displayCode ?? actor?.patientCode) && (
                 <span className="rounded border border-white/20 bg-white/10 px-2 py-0.5 font-mono text-xs text-white">
-                  {actor.patientCode}
+                  {actor?.displayCode ?? actor?.patientCode}
                 </span>
               )}
             </div>

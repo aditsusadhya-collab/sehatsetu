@@ -15,6 +15,7 @@ export interface AuthenticatedActor {
   staffVerifiedAt: string | null;
   aal: 'aal1' | 'aal2' | null;
   division?: string | null;
+  displayCode?: string | null;
   patientCode?: string | null;
 }
 
@@ -137,6 +138,8 @@ export async function authenticateRequest(options?: {
   const appMeta = (authUser.app_metadata ?? {}) as Record<string, unknown>;
   const division = typeof appMeta.division === 'string' ? appMeta.division : null;
   const patientCode = typeof appMeta.patient_code === 'string' ? appMeta.patient_code : null;
+  const displayCode =
+    typeof appMeta.display_code === 'string' ? appMeta.display_code : patientCode;
 
   return {
     ok: true,
@@ -151,6 +154,7 @@ export async function authenticateRequest(options?: {
       staffVerifiedAt,
       aal,
       division,
+      displayCode,
       patientCode,
     },
   };

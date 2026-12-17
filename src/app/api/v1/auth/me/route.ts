@@ -22,6 +22,7 @@ export async function GET() {
     staffVerifiedAt: actor.staffVerifiedAt,
     mfaRequired: (actor.role === 'admin' || actor.role === 'doctor') && actor.aal !== 'aal2',
     division: actor.division ?? null,
+    displayCode: actor.displayCode ?? null,
     patientCode: actor.patientCode ?? null,
     demoMode: isDemoModeEnabled(),
   });

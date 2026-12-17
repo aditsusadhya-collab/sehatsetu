@@ -5,7 +5,6 @@ import Link from 'next/link';
 import type { Language } from '@/types/database';
 import { getCopy } from '@/lib/i18n';
 import { DEMO_CONDITION_COUNT, DEMO_SECTOR_COUNT, VISIT_CYCLE_DAYS } from '@/lib/demo-catalog';
-import type { SafeDemoAccountCard } from '@/lib/demo-accounts';
 import { DemoLoginPanel } from '@/components/DemoLoginPanel';
 import { Icon, type IconName } from '@/components/Icon';
 import { FadeContent } from '@/components/motion/FadeContent';
@@ -26,14 +25,12 @@ export function LandingPageClient({
   visitCycleDays = VISIT_CYCLE_DAYS,
   conditionCount = DEMO_CONDITION_COUNT,
   demoMode = false,
-  demoAccounts = [],
 }: {
   escalationMinutes: number;
   sectorCount?: number;
   visitCycleDays?: number;
   conditionCount?: number;
   demoMode?: boolean;
-  demoAccounts?: readonly SafeDemoAccountCard[];
 }) {
   const [lang, setLang] = useState<Language>('en');
   const [showDemoPicker, setShowDemoPicker] = useState(false);
@@ -83,7 +80,7 @@ export function LandingPageClient({
             >
               {t.landing.signIn}
             </Link>
-            {demoMode && demoAccounts.length > 0 && (
+            {demoMode && (
               <button
                 type="button"
                 aria-expanded={showDemoPicker}
@@ -137,9 +134,7 @@ export function LandingPageClient({
 
         <VillageClusterMap lang={lang} />
 
-        {demoMode && showDemoPicker && demoAccounts.length > 0 && (
-          <DemoLoginPanel accounts={demoAccounts} lang={lang} />
-        )}
+        {demoMode && showDemoPicker && <DemoLoginPanel lang={lang} />}
 
         <FadeContent duration={0.28} delay={0.08}>
           <section>

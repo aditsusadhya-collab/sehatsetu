@@ -12,6 +12,7 @@ export interface DemoAccountSpec {
   divisionOrVillage: string;
   divisionOrVillageHi: string;
   speciality?: string;
+  displayCode: string;
   patientCode?: string;
   sectorCodes: readonly string[];
   regNo?: string;
@@ -33,6 +34,7 @@ export interface SafeDemoAccountCard {
   nameHi: string;
   divisionOrVillage: string;
   divisionOrVillageHi: string;
+  displayCode: string;
   patientCode?: string;
 }
 
@@ -59,6 +61,7 @@ export const DEMO_ACCOUNTS: readonly DemoAccountSpec[] = [
     nameHi: 'एडमिन डेमो',
     divisionOrVillage: 'Cluster Governance',
     divisionOrVillageHi: 'क्लस्टर प्रशासन',
+    displayCode: 'ADM-001',
     sectorCodes: ['S-1', 'S-2', 'S-3', 'S-4', 'S-5', 'S-6'],
     phone: '+919000001001',
     language: 'en',
@@ -73,6 +76,7 @@ export const DEMO_ACCOUNTS: readonly DemoAccountSpec[] = [
     name: 'Dr. Anil Verma',
     nameHi: 'डॉ. अनिल वर्मा',
     speciality: 'General Medicine',
+    displayCode: 'DR-GM-001',
     divisionOrVillage: 'General Medicine · Rampur & Kishanpur',
     divisionOrVillageHi: 'जनरल मेडिसिन · रामपुर व किशनपुर',
     sectorCodes: ['S-6', 'S-1'],
@@ -89,6 +93,7 @@ export const DEMO_ACCOUNTS: readonly DemoAccountSpec[] = [
     name: 'Dr. Kavita Rao',
     nameHi: 'डॉ. कविता राव',
     speciality: 'Cardiology',
+    displayCode: 'DR-CD-002',
     divisionOrVillage: 'Cardiology · Chandanpur & Suryapur',
     divisionOrVillageHi: 'कार्डियोलॉजी · चंदनपुर व सूर्यपुर',
     sectorCodes: ['S-4', 'S-3', 'S-6'],
@@ -105,6 +110,7 @@ export const DEMO_ACCOUNTS: readonly DemoAccountSpec[] = [
     name: 'Dr. Imran Sheikh',
     nameHi: 'डॉ. इमरान शेख़',
     speciality: 'Diabetology',
+    displayCode: 'DR-DB-003',
     divisionOrVillage: 'Diabetology · Devipur & Rampur',
     divisionOrVillageHi: 'डायबिटोलॉजी · देवीपुर व रामपुर',
     sectorCodes: ['S-5', 'S-6'],
@@ -123,6 +129,7 @@ export const DEMO_ACCOUNTS: readonly DemoAccountSpec[] = [
     nameHi: 'सविता',
     divisionOrVillage: 'Rampur sector',
     divisionOrVillageHi: 'रामपुर सेक्टर',
+    displayCode: 'HW-RMP-001',
     sectorCodes: ['S-6', 'S-1', 'S-4'],
     regNo: 'ASHA-RMP-301',
     phone: '+919000001005',
@@ -138,6 +145,7 @@ export const DEMO_ACCOUNTS: readonly DemoAccountSpec[] = [
     nameHi: 'मोहन',
     divisionOrVillage: 'Devipur sector',
     divisionOrVillageHi: 'देवीपुर सेक्टर',
+    displayCode: 'HW-DVP-002',
     sectorCodes: ['S-5', 'S-3'],
     regNo: 'ASHA-DVP-302',
     phone: '+919000001006',
@@ -154,6 +162,7 @@ export const DEMO_ACCOUNTS: readonly DemoAccountSpec[] = [
     nameHi: 'रामपुर फ़ार्मासिस्ट',
     divisionOrVillage: 'Rampur Gram Pharmacy',
     divisionOrVillageHi: 'रामपुर ग्राम फ़ार्मेसी',
+    displayCode: 'PH-RMP-001',
     sectorCodes: ['S-6'],
     regNo: 'UPPC-81001',
     phone: '+919000001007',
@@ -169,6 +178,7 @@ export const DEMO_ACCOUNTS: readonly DemoAccountSpec[] = [
     nameHi: 'देवीपुर फ़ार्मासिस्ट',
     divisionOrVillage: 'Devipur Gram Pharmacy',
     divisionOrVillageHi: 'देवीपुर ग्राम फ़ार्मेसी',
+    displayCode: 'PH-DVP-002',
     sectorCodes: ['S-5'],
     regNo: 'UPPC-81002',
     phone: '+919000001008',
@@ -185,6 +195,7 @@ export const DEMO_ACCOUNTS: readonly DemoAccountSpec[] = [
     nameHi: 'मीना देवी',
     divisionOrVillage: 'Rampur',
     divisionOrVillageHi: 'रामपुर',
+    displayCode: 'SS-RMP-0001',
     patientCode: 'SS-RMP-0001',
     sectorCodes: ['S-6'],
     phone: '+919000001011',
@@ -205,6 +216,7 @@ export const DEMO_ACCOUNTS: readonly DemoAccountSpec[] = [
     nameHi: 'रमेश कुमार',
     divisionOrVillage: 'Devipur',
     divisionOrVillageHi: 'देवीपुर',
+    displayCode: 'SS-DVP-0002',
     patientCode: 'SS-DVP-0002',
     sectorCodes: ['S-5'],
     phone: '+919000001012',
@@ -225,6 +237,7 @@ export const DEMO_ACCOUNTS: readonly DemoAccountSpec[] = [
     nameHi: 'अद्रीशा दास',
     divisionOrVillage: 'Kishanpur',
     divisionOrVillageHi: 'किशनपुर',
+    displayCode: 'SS-KSP-0003',
     patientCode: 'SS-KSP-0003',
     sectorCodes: ['S-1'],
     phone: '+919000001013',
@@ -245,6 +258,7 @@ export const DEMO_ACCOUNTS: readonly DemoAccountSpec[] = [
     nameHi: 'गोपाल प्रसाद',
     divisionOrVillage: 'Chandanpur',
     divisionOrVillageHi: 'चंदनपुर',
+    displayCode: 'SS-CDP-0004',
     patientCode: 'SS-CDP-0004',
     sectorCodes: ['S-4'],
     phone: '+919000001014',
@@ -265,6 +279,7 @@ export const DEMO_ACCOUNTS: readonly DemoAccountSpec[] = [
     nameHi: 'फ़ातिमा ख़ातून',
     divisionOrVillage: 'Suryapur',
     divisionOrVillageHi: 'सूर्यपुर',
+    displayCode: 'SS-SYP-0005',
     patientCode: 'SS-SYP-0005',
     sectorCodes: ['S-3'],
     phone: '+919000001015',
@@ -334,6 +349,7 @@ export function getSafeDemoAccountsForUi(): SafeDemoAccountCard[] {
     nameHi: acc.nameHi,
     divisionOrVillage: acc.divisionOrVillage,
     divisionOrVillageHi: acc.divisionOrVillageHi,
+    displayCode: acc.displayCode,
     patientCode: acc.patientCode,
   }));
 }

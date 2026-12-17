@@ -34,12 +34,13 @@ Expect `db: "ok"`, `redis: "ok"`, `rateLimit: { configured: true }`, and `notifi
 Because the 15-day check-in streak, batch expiry windows, and appointments calculate relative to run time:
 1. Run `npm run seed:demo -- --confirm-demo-db` the **night before (19 Dec)**.
 2. Run `npm run seed:demo -- --confirm-demo-db` again the **morning of 20 Dec** (prints the Supabase target host before modifying only demo records, preserves any non-demo data, and generates relative dates).
-3. If `seed:demo` prints a rotated `DEMO_TOTP_SECRETS` JSON line, paste it into `.env.local` and Vercel **before** clicking Doctor or Admin on stage.
-4. Verify the Telegram test notification works on the stage phone:
+3. Run `npm run demo:check` to verify the live DB host, `DEMO_MODE`, role counts (`1` admin, `3` doctors, `2` health workers, `2` pharmacists, `5` patients), and stable codes (`DR-GM-001`, `SS-KSP-0003`, etc.).
+4. If `seed:demo` prints a rotated `DEMO_TOTP_SECRETS` JSON line, paste it into `.env.local` and Vercel **before** clicking Doctor or Admin on stage.
+5. Verify the Telegram test notification works on the stage phone:
    ```powershell
    npm run notify:test
    ```
-5. Verify the exact prescription file planned for live OCR using the smoke script:
+6. Verify the exact prescription file planned for live OCR using the smoke script:
    ```powershell
    npm run ocr:smoke -- tests/fixtures/fictional-rx.pdf
    ```

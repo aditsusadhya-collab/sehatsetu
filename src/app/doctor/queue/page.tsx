@@ -72,6 +72,7 @@ function DoctorQueueContent({ actor }: { actor: CurrentActor }) {
         <div>
           <h1 className="font-serif text-xl font-bold text-primary-dark">
             Visit-Day Patient Queue — {actor.fullName}
+            {actor.displayCode ? ` (${actor.displayCode})` : ''}
           </h1>
           <p className="text-sm text-muted">
             {actor.division ? `${actor.division} · ` : ''}

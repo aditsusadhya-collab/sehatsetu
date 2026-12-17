@@ -55,6 +55,7 @@ async function upsertDemoAuthUser(
     is_demo: true,
     demo_account_key: account.accountKey,
     division: account.divisionOrVillage,
+    display_code: account.displayCode,
     patient_code: account.patientCode ?? null,
   };
 
