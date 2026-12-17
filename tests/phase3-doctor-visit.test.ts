@@ -3,6 +3,7 @@ import {
   ALLERGY_CHECK_DISCLAIMER,
   findAllergyMatches,
   formatAllergyWarningText,
+  formatUnverifiedAllergyNoticeText,
 } from '@/lib/clinical/allergy-check';
 
 const VILLAGE_ID = '11111111-1111-4111-8111-111111111111';
@@ -48,7 +49,7 @@ const db = {
       patient_id: PATIENT_ID,
       substance: 'Amoxicillin',
       severity: 'severe',
-      verified_by: 'user-doc-1',
+      verified_by: 'user-doc-1' as string | null,
       deleted_at: null,
       created_at: '2026-12-01T00:00:00Z',
     },
@@ -264,22 +265,54 @@ import { GET as getPatientSummary } from '@/app/api/v1/patients/[id]/summary/rou
 import { GET as getPatientTimeline } from '@/app/api/v1/patients/[id]/timeline/route';
 
 describe('Allergy warning logic', () => {
-  it('detects verified allergy matches and ignores unverified ones', () => {
-    const matches = findAllergyMatches(
+  it('separates verified matches from unverified matches across verified-only, unverified-only, both, and neither', () => {
+    // Verified only
+    const verifiedOnly = findAllergyMatches(
       [{ medicineId: MED_ALLERGY_ID, genericName: 'Amoxicillin' }],
-      [
-        { substance: 'Amoxicillin', severity: 'severe', verifiedBy: 'doc-1' },
-        { substance: 'Metformin', severity: 'mild', verifiedBy: null },
-      ]
+      [{ substance: 'Amoxicillin', severity: 'severe', verifiedBy: 'doc-1' }]
     );
-    expect(matches).toHaveLength(1);
-    expect(matches[0]?.allergySubstance).toBe('Amoxicillin');
+    expect(verifiedOnly.verified).toHaveLength(1);
+    expect(verifiedOnly.verified[0]?.allergySubstance).toBe('Amoxicillin');
+    expect(verifiedOnly.unverified).toHaveLength(0);
 
+    // Unverified only (direct match + soft notice text in EN and HI)
     const unverifiedOnly = findAllergyMatches(
       [{ medicineId: MED_SAFE_ID, genericName: 'Metformin' }],
       [{ substance: 'Metformin', severity: 'mild', verifiedBy: null }]
     );
-    expect(unverifiedOnly).toHaveLength(0);
+    expect(unverifiedOnly.verified).toHaveLength(0);
+    expect(unverifiedOnly.unverified).toHaveLength(1);
+    expect(formatUnverifiedAllergyNoticeText(unverifiedOnly.unverified[0]!, 'en')).toContain(
+      'Patient-reported, not verified'
+    );
+    expect(formatUnverifiedAllergyNoticeText(unverifiedOnly.unverified[0]!, 'hi')).toContain(
+      'मरीज़ द्वारा बताई गई, सत्यापित नहीं'
+    );
+
+    // Both verified and unverified (including class match on unverified)
+    const both = findAllergyMatches(
+      [
+        { medicineId: MED_ALLERGY_ID, genericName: 'Amoxicillin' },
+        { medicineId: 'm-ibu', genericName: 'Ibuprofen' },
+      ],
+      [
+        { substance: 'Amoxicillin', severity: 'severe', verifiedBy: 'doc-1' },
+        { substance: 'NSAID', severity: 'moderate', verifiedBy: null },
+      ]
+    );
+    expect(both.verified).toHaveLength(1);
+    expect(both.verified[0]?.genericName).toBe('Amoxicillin');
+    expect(both.unverified).toHaveLength(1);
+    expect(both.unverified[0]?.genericName).toBe('Ibuprofen');
+    expect(both.unverified[0]?.matchedClass).toBe('NSAIDs');
+
+    // Neither
+    const neither = findAllergyMatches(
+      [{ medicineId: MED_SAFE_ID, genericName: 'Metformin' }],
+      [{ substance: 'Penicillin', severity: 'severe', verifiedBy: 'doc-1' }]
+    );
+    expect(neither.verified).toHaveLength(0);
+    expect(neither.unverified).toHaveLength(0);
   });
 
   it('matches class allergies (penicillin, macrolide, NSAID, sulfa antibiotics) while excluding paracetamol and glimepiride', () => {
@@ -288,18 +321,20 @@ describe('Allergy warning logic', () => {
       [{ medicineId: 'm-amox', genericName: 'Amoxicillin' }],
       [{ substance: 'Penicillin', severity: 'severe', verifiedBy: 'doc-1' }]
     );
-    expect(penMatch).toHaveLength(1);
-    expect(penMatch[0]?.matchType).toBe('class');
-    expect(penMatch[0]?.matchedClass).toBe('Penicillins');
-    expect(formatAllergyWarningText(penMatch[0]!)).toContain('Amoxicillin (Penicillins class)');
+    expect(penMatch.verified).toHaveLength(1);
+    expect(penMatch.verified[0]?.matchType).toBe('class');
+    expect(penMatch.verified[0]?.matchedClass).toBe('Penicillins');
+    expect(formatAllergyWarningText(penMatch.verified[0]!)).toContain(
+      'Amoxicillin (Penicillins class)'
+    );
 
     // 2. Macrolide -> Azithromycin
     const macMatch = findAllergyMatches(
       [{ medicineId: 'm-azith', genericName: 'Azithromycin' }],
       [{ substance: 'macrolide', severity: 'moderate', verifiedBy: 'doc-1' }]
     );
-    expect(macMatch).toHaveLength(1);
-    expect(macMatch[0]?.matchedClass).toBe('Macrolides');
+    expect(macMatch.verified).toHaveLength(1);
+    expect(macMatch.verified[0]?.matchedClass).toBe('Macrolides');
 
     // 3. NSAID -> Ibuprofen only, NOT Paracetamol
     const nsaidMatches = findAllergyMatches(
@@ -309,9 +344,9 @@ describe('Allergy warning logic', () => {
       ],
       [{ substance: 'NSAID', severity: 'moderate', verifiedBy: 'doc-1' }]
     );
-    expect(nsaidMatches).toHaveLength(1);
-    expect(nsaidMatches[0]?.genericName).toBe('Ibuprofen');
-    expect(nsaidMatches[0]?.matchedClass).toBe('NSAIDs');
+    expect(nsaidMatches.verified).toHaveLength(1);
+    expect(nsaidMatches.verified[0]?.genericName).toBe('Ibuprofen');
+    expect(nsaidMatches.verified[0]?.matchedClass).toBe('NSAIDs');
 
     // 4. Sulfa -> Co-trimoxazole only, NOT Glimepiride (non-antibiotic sulfonylurea)
     const sulfaMatches = findAllergyMatches(
@@ -321,18 +356,19 @@ describe('Allergy warning logic', () => {
       ],
       [{ substance: 'sulfa', severity: 'severe', verifiedBy: 'doc-1' }]
     );
-    expect(sulfaMatches).toHaveLength(1);
-    expect(sulfaMatches[0]?.genericName).toBe('Co-trimoxazole');
-    expect(sulfaMatches[0]?.matchedClass).toBe('Sulfonamide antibiotics');
+    expect(sulfaMatches.verified).toHaveLength(1);
+    expect(sulfaMatches.verified[0]?.genericName).toBe('Co-trimoxazole');
+    expect(sulfaMatches.verified[0]?.matchedClass).toBe('Sulfonamide antibiotics');
 
     // 5. Unknown drug -> no flag
     const unknownMatches = findAllergyMatches(
       [{ medicineId: 'm-unk', genericName: 'Unknown Herbal Tonic' }],
       [{ substance: 'Penicillin', severity: 'severe', verifiedBy: 'doc-1' }]
     );
-    expect(unknownMatches).toHaveLength(0);
+    expect(unknownMatches.verified).toHaveLength(0);
+    expect(unknownMatches.unverified).toHaveLength(0);
 
-    // 6. Case, punctuation, spacing, and Hindi variants
+    // 6. Case, punctuation, spacing, and Hindi variants (including unverified class match)
     const variantMatches = findAllergyMatches(
       [
         { medicineId: 'm-amox', genericName: 'AMOXICILLIN' },
@@ -340,12 +376,61 @@ describe('Allergy warning logic', () => {
         { medicineId: 'm-ibu', genericName: '  ibuprofen  ' },
       ],
       [
-        { substance: '  पेनिसिलिन  ', severity: 'severe', verifiedBy: 'doc-1' },
+        { substance: '  पेनिसिलिन  ', severity: 'severe', verifiedBy: null },
         { substance: '  SULFA   DRUGS ', severity: 'severe', verifiedBy: 'doc-1' },
         { substance: 'N.S.A.I.D.s', severity: 'mild', verifiedBy: 'doc-1' },
       ]
     );
-    expect(variantMatches).toHaveLength(3);
+    expect(variantMatches.unverified).toHaveLength(1);
+    expect(variantMatches.unverified[0]?.matchedClass).toBe('Penicillins');
+    expect(variantMatches.verified).toHaveLength(2);
+  });
+
+  it('never blocks prescription for patient-reported unverified allergy notices', async () => {
+    const origVerifiedBy = db.allergies[0]!.verified_by;
+    const origSubstance = db.allergies[0]!.substance;
+    db.allergies[0]!.verified_by = null;
+    db.allergies[0]!.substance = 'Penicillin';
+    db.encounters.push({
+      id: 'eeee3333-3333-4333-8333-333333333333',
+      patient_id: PATIENT_ID,
+      doctor_id: db.actor.userId,
+      deleted_at: null,
+    });
+    try {
+      const res = await createPrescription(
+        new Request('http://localhost:3000/api/v1/prescriptions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            encounterId: 'eeee3333-3333-4333-8333-333333333333',
+            patientId: PATIENT_ID,
+            acknowledgeAllergyWarning: false,
+            items: [
+              {
+                medicineId: MED_ALLERGY_ID,
+                dose: '500 mg',
+                timesPerDay: 2,
+                unitsPerDose: 1,
+                startDate: '2026-12-10',
+                endDate: '2026-12-15',
+                instructions: 'After meals',
+              },
+            ],
+          }),
+        })
+      );
+      expect(res.status).toBe(201);
+      const json = await res.json();
+      expect(json.allergyWarningsAcknowledged).toBe(0);
+      expect(json.unverifiedAllergyNotices).toBe(1);
+    } finally {
+      db.allergies[0]!.verified_by = origVerifiedBy;
+      db.allergies[0]!.substance = origSubstance;
+      db.encounters.length = 0;
+      db.prescriptions.length = 0;
+      db.prescriptionItems.length = 0;
+    }
   });
 
   it('blocks Amoxicillin prescription via API when patient has Penicillin class allergy', async () => {

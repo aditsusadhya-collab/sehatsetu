@@ -77,6 +77,13 @@ export const copy = {
         'Blood pressure >= 180/120 or blood glucose < 70 or > 300 mg/dL',
       ],
     },
+    clinical: {
+      allergy: {
+        verifiedTitle: 'Allergy Warning',
+        unverifiedPrefix: 'Patient-reported, not verified',
+        disclaimer: 'Basic check, demo scope — does not replace clinical judgement',
+      },
+    },
   },
   hi: {
     brand: BRAND.hi,
@@ -152,6 +159,13 @@ export const copy = {
         'भ्रम या बेहोशी',
         'रक्तचाप >= 180/120 या ब्लड शुगर < 70 या > 300 mg/dL',
       ],
+    },
+    clinical: {
+      allergy: {
+        verifiedTitle: 'एलर्जी चेतावनी',
+        unverifiedPrefix: 'मरीज़ द्वारा बताई गई, सत्यापित नहीं',
+        disclaimer: 'बुनियादी जांच, डेमो दायरा — नैदानिक निर्णय का विकल्प नहीं',
+      },
     },
   },
 } as const;
