@@ -15,7 +15,7 @@ Sehat Safe bridges the 15-day gap between visiting doctors in rural clinics by c
    - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
    - `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`
    - `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY`
-   - `CRON_SECRET`, `APP_URL`, `DATABASE_URL`
+   - `CRON_SECRET`, `APP_URL`, `DATABASE_URL`, `ALERT_ESCALATION_MINUTES` (default `15`, validated `1–60`)
 2. **Expose Supabase Data API schemas**:
    - In Supabase Dashboard → **Project Settings → Data API → Exposed schemas**, include `public, core, clinical, pharmacy, ops`.
    - In **Authentication → Multi-Factor Authentication**, enable **TOTP**.
@@ -27,9 +27,9 @@ Sehat Safe bridges the 15-day gap between visiting doctors in rural clinics by c
    ```powershell
    npm run seed
    ```
-5. **Background Cron Worker** (call every 1–5 minutes in production via Vercel Cron or scheduler):
-   - `POST /api/v1/jobs/process` with header `Authorization: Bearer $CRON_SECRET`
-   - Processes `ocr.extract`, `checkin.summarize`, `alert.escalate` (15-min urgent escalation), `forecast.refresh`, orphan upload cleanup, and overdue referral flagging.
+5. **Background Cron Worker** (call every 1–5 minutes via `cron-job.org` primary for demo day, `.github/workflows/outbox-cron.yml` every 5 min, or `vercel.json` `0 2 * * *` daily backup):
+   - `POST /api/v1/jobs/process` (or `GET` from Vercel Cron) with header `Authorization: Bearer $CRON_SECRET`
+   - Processes `ocr.extract`, `checkin.summarize`, `alert.notify`, `alert.escalate` (`15 min target` controlled by `ALERT_ESCALATION_MINUTES`), `forecast.refresh`, orphan upload cleanup, and overdue referral flagging.
 
 ## Verification Commands
 

@@ -1,5 +1,10 @@
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { extractDocumentWithVision, summarizeCheckinAnswers } from '@/lib/ai';
+import {
+  getAlertEscalationMinutes,
+  MAX_ALERT_ESCALATION_MINUTES,
+  MIN_ALERT_ESCALATION_MINUTES,
+} from '@/lib/clinical/alerts';
 import { detectMimeFromBytes } from '@/lib/files';
 import { deliverAlertNotification, type AlertNotifyEvent } from '@/lib/notify';
 import { hasActiveConsent } from '@/lib/patient-access';
@@ -16,9 +21,12 @@ export interface OutboxRunSummary {
   orphansCleaned: number;
 }
 
-export async function processOutboxBatch(limit = 10): Promise<OutboxRunSummary> {
+export async function processOutboxBatch(
+  limit = 10,
+  options?: { now?: Date }
+): Promise<OutboxRunSummary> {
   const admin = createAdminSupabaseClient();
-  const nowIso = new Date().toISOString();
+  const nowIso = (options?.now ?? new Date()).toISOString();
 
   const { data: jobs } = await admin
     .schema('ops')
@@ -203,6 +211,54 @@ async function handleOcrExtractJob(payload: {
     .from('documents')
     .update({ status: 'extracted' })
     .eq('id', doc.id);
+}
+
+export async function scheduleAlertEscalationJob(
+  alertId: string,
+  patientId: string,
+  admin = createAdminSupabaseClient(),
+  options?: { nowMs?: number; delayMinutes?: number }
+): Promise<string> {
+  const delayMinutes = options?.delayMinutes ?? getAlertEscalationMinutes();
+  const safeMinutes = Math.min(
+    MAX_ALERT_ESCALATION_MINUTES,
+    Math.max(MIN_ALERT_ESCALATION_MINUTES, Math.round(delayMinutes))
+  );
+  const nowMs = options?.nowMs ?? Date.now();
+  const runAfterIso = new Date(nowMs + safeMinutes * 60 * 1000).toISOString();
+  const idempotencyKey = `alert.escalate:${alertId}`;
+  const table = admin.schema('ops').from('outbox') as unknown as {
+    upsert?: (
+      values: Record<string, unknown>,
+      options: { onConflict: string; ignoreDuplicates?: boolean }
+    ) => Promise<unknown>;
+    update?: (patch: Record<string, unknown>) => {
+      eq: (col: string, val: unknown) => {
+        eq: (col: string, val: unknown) => Promise<unknown>;
+      };
+    };
+  };
+
+  if (typeof table.upsert === 'function') {
+    await table.upsert(
+      {
+        event_type: 'alert.escalate',
+        payload: { alert_id: alertId, patient_id: patientId },
+        idempotency_key: idempotencyKey,
+        status: 'pending',
+        run_after: runAfterIso,
+      },
+      { onConflict: 'idempotency_key', ignoreDuplicates: true }
+    );
+  }
+  if (typeof table.update === 'function') {
+    await table
+      .update({ run_after: runAfterIso })
+      .eq('idempotency_key', idempotencyKey)
+      .eq('status', 'pending');
+  }
+
+  return runAfterIso;
 }
 
 export async function enqueueAlertNotifyJob(

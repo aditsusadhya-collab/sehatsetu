@@ -13,6 +13,7 @@
 | `LLM_MODEL` | Server only (`src/lib/ai/index.ts`) | No | e.g., `gpt-4o-mini` |
 | `LLM_API_KEY` | Server only (`src/lib/ai/index.ts`) | **Yes** | Server-only API key; rotate prior dev key |
 | `CRON_SECRET` | Server only (`jobs/process`) | **Yes** | Random secret `>= 32` chars; rotate prior dev secret |
+| `ALERT_ESCALATION_MINUTES` | Server & landing (`clinical/alerts.ts`, `outbox.ts`) | No | Escalation target in minutes (default `15`, validated `1–60`) |
 | `APP_URL` | Server (`security.ts`, `env.ts`) | No | Production HTTPS origin (used for same-origin CSRF checks) |
 | `DATABASE_URL` | Local CLI (`seed.ts`, RLS tests) | **Yes** | Not required in Vercel runtime unless direct `pg` used |
 | `SEED_DEFAULT_PASSWORD` | Seed CLI (`supabase/seed.ts`) | **Yes** | Never set on production |
@@ -45,11 +46,17 @@
 1. Connect the repository root (`sehatsetu/`) to Vercel (`Node.js >= 20.9`).
 2. Add all production Environment Variables listed above in **Vercel → Settings → Environment Variables**.
 3. Deploy cleanly (`next build`).
-4. **Cron Schedule Note (Important)**:
-   - `vercel.json` defines `GET /api/v1/jobs/process` at `0 2 * * *` (once daily, compatible with Vercel Hobby).
-   - **To meet the 15-minute urgent alert escalation SLA**, either:
-     - Upgrade to **Vercel Pro** and change schedule to `*/5 * * * *`, **or**
-     - Configure an external HTTPS scheduler (GitHub Actions scheduled workflow, `cron-job.org`, or Upstash QStash) calling `POST https://<your-domain>/api/v1/jobs/process` every `1–5` minutes with header `Authorization: Bearer <CRON_SECRET>`.
+4. **Cron Schedule & Sub-Daily Escalation Setup (Important)**:
+   - **Vercel Cron plan limits**: Vercel Hobby permits only **once-daily** cron jobs (`vercel.json` keeps `GET /api/v1/jobs/process` at `0 2 * * *` as a daily backup). Sub-daily Vercel Cron (e.g., `*/5 * * * *`) requires a paid **Vercel Pro** plan.
+   - **Recommended primary for demo day (`cron-job.org`, every 1–5 minutes)**:
+     1. Create a free job at `https://cron-job.org` pointing to `POST https://<your-domain>/api/v1/jobs/process`.
+     2. Set schedule to every **1–5 minutes** (use 1 minute on demo day so `ALERT_ESCALATION_MINUTES` targets fire promptly).
+     3. Add request header `Authorization: Bearer <CRON_SECRET>` and save (`jobs/process` accepts both `GET` and `POST` with timing-safe `CRON_SECRET` verification).
+   - **GitHub Actions fallback (`.github/workflows/outbox-cron.yml`)**:
+     1. In GitHub → **Settings → Secrets and variables → Actions**, add repository secrets `APP_URL` (`https://<your-domain>`) and `CRON_SECRET` (`>= 32` random characters). Never print or log these values.
+     2. The workflow runs on `schedule: */5 * * * *` and supports manual `workflow_dispatch`, sending `POST $APP_URL/api/v1/jobs/process`.
+     3. **Caveat**: GitHub scheduled runs are best-effort and can be delayed by several minutes under runner load, so rely on `cron-job.org` as primary on demo day.
+   - Note: Immediate urgent alert dispatch (`alert.notify`) runs directly in the `/api/v1/vitals` and `/api/v1/checkins/[id]` routes right after creation; the periodic scheduler handles `alert.escalate` after `ALERT_ESCALATION_MINUTES` (default `15 min target`) plus retries and cleanup.
 
 ## 3. Post-Deploy Smoke-Test Checklist
 - [ ] `GET https://<domain>/api/v1/health` returns `200 { status: "ok" }`.
@@ -67,4 +74,4 @@
 1. **Rotate all credentials** currently in local `.env.local`: OpenAI/LLM API key (`LLM_API_KEY`), Supabase Service Role key (`SUPABASE_SERVICE_ROLE_KEY`), Supabase Postgres password (`DATABASE_URL`), and `CRON_SECRET` (`>= 32` random characters).
 2. Provision real **Upstash Redis** REST credentials and add them to Vercel + `.env.local` for production parity.
 3. Configure **Supabase Dashboard** settings (Site URL, Redirect URLs, TOTP MFA, Exposed schemas `public, core, clinical, pharmacy, ops`, daily backups).
-4. Choose **Vercel Pro** `*/5 * * * *` or external 2-minute scheduler targeting `/api/v1/jobs/process`.
+4. Configure **cron-job.org** (1–5 min primary for demo day) and GitHub Actions secrets (`APP_URL`, `CRON_SECRET`) for `.github/workflows/outbox-cron.yml` targeting `/api/v1/jobs/process`.

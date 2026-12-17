@@ -6,7 +6,7 @@ Baseline: `docs/FINALS_BASELINE.md`
 | Phase | Audit item | Priority | Status | Commit | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Phase 1 | T1 escalation sends nothing | P0 | DONE | fix(T1) (`c37e4ce`) | Added `src/lib/notify/` (`telegram`, `whatsapp_cloud`, `stub`), outbox triggers, UI delivery status, `docs/NOTIFICATIONS.md`, and `npm run notify:test`. Unit tests (8 files, 41 tests) and live `telegram` `npm run notify:test` (`externalId: 11`) passed. |
-| Phase 2 | T2 cron daily | P0 | TODO | | |
+| Phase 2 | T2 cron daily | P0 | DONE | fix(T2) | Added `ALERT_ESCALATION_MINUTES` (1–60, default 15), `scheduleAlertEscalationJob` + immediate outbox run on vitals/check-ins, `.github/workflows/outbox-cron.yml` (`*/5 * * * *`), `docs/DEPLOY.md` (`cron-job.org` primary, Vercel Hobby limits), and `"min target"` / `"मि. लक्ष्य"` landing counter driven by server constant. Unit tests (8 files, 41 tests) passed; live Supabase 2-min cron end-to-end wait UNVERIFIED offline. |
 | Phase 3 | T3 OpenAI PDF OCR | P0 | TODO | | |
 | Phase 4 | T4 allergy class map | P1 | TODO | | |
 | Phase 5 | T5 unverified allergies | P2/low | TODO | | |

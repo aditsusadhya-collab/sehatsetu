@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { validateProductionEnv } from '@/lib/env';
 import { getTodayIstIso } from '@/lib/date';
+import {
+  DEFAULT_ALERT_ESCALATION_MINUTES,
+  getAlertEscalationMinutes,
+  parseAlertEscalationMinutes,
+} from '@/lib/clinical/alerts';
 import { GET as cronGet, POST as cronPost } from '@/app/api/v1/jobs/process/route';
 
 vi.mock('@/lib/outbox', () => ({
@@ -35,24 +40,41 @@ describe('Phase 2 deployment & runtime readiness', () => {
       ...validProdEnv,
       UPSTASH_REDIS_REST_URL: 'https://your-redis.upstash.io',
       CRON_SECRET: 'short',
+      ALERT_ESCALATION_MINUTES: '90',
     });
     expect(placeholderCheck.ok).toBe(false);
     if (!placeholderCheck.ok) {
       expect(placeholderCheck.missingOrInvalid).toContain('UPSTASH_REDIS_REST_URL');
       expect(placeholderCheck.missingOrInvalid).toContain('CRON_SECRET (must be >= 32 characters)');
+      expect(placeholderCheck.missingOrInvalid).toContain(
+        'ALERT_ESCALATION_MINUTES (must be an integer 1-60)'
+      );
     }
+
+    expect(parseAlertEscalationMinutes(undefined)).toBe(DEFAULT_ALERT_ESCALATION_MINUTES);
+    expect(parseAlertEscalationMinutes('0')).toBe(DEFAULT_ALERT_ESCALATION_MINUTES);
+    expect(parseAlertEscalationMinutes('61')).toBe(DEFAULT_ALERT_ESCALATION_MINUTES);
+    expect(getAlertEscalationMinutes({ ALERT_ESCALATION_MINUTES: '2' })).toBe(2);
+    expect(validateProductionEnv({ ...validProdEnv, ALERT_ESCALATION_MINUTES: '2' })).toEqual({
+      ok: true,
+    });
   });
 
   it('supports both GET (Vercel Cron) and POST with timing-safe CRON_SECRET', async () => {
     const origSecret = process.env.CRON_SECRET;
     process.env.CRON_SECRET = '12345678901234567890123456789012';
     try {
-      const badReq = new Request('https://sehatsetu.example.com/api/v1/jobs/process', {
+      const badGet = new Request('https://sehatsetu.example.com/api/v1/jobs/process', {
         method: 'GET',
         headers: { authorization: 'Bearer wrong' },
       });
-      const badRes = await cronGet(badReq);
-      expect(badRes.status).toBe(401);
+      expect((await cronGet(badGet)).status).toBe(401);
+
+      const badPost = new Request('https://sehatsetu.example.com/api/v1/jobs/process', {
+        method: 'POST',
+        headers: { authorization: 'Bearer wrong' },
+      });
+      expect((await cronPost(badPost)).status).toBe(401);
 
       const goodGet = new Request('https://sehatsetu.example.com/api/v1/jobs/process', {
         method: 'GET',

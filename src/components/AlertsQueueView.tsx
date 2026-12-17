@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Icon } from '@/components/Icon';
 import { AnimatedList } from '@/components/motion/AnimatedList';
 import { StatusBadge } from '@/components/StatusBadge';
+import { DEFAULT_ALERT_ESCALATION_MINUTES } from '@/lib/clinical/alerts';
 import { useLivePolling } from '@/lib/hooks/useLivePolling';
 
 export interface AlertNotificationStatus {
@@ -158,7 +159,7 @@ export function AlertsQueueView({
             <span>Clinical Alerts</span>
           </h1>
           <p className="text-sm text-muted">
-            Urgent readings and symptoms appear immediately. Unacknowledged urgent alerts escalate after 15 minutes.
+            Urgent readings and symptoms appear immediately. Unacknowledged urgent alerts target escalation after {DEFAULT_ALERT_ESCALATION_MINUTES} min.
             {lastUpdatedLabel && (
               <span className="ml-2 font-mono text-xs text-primary-dark tabular-nums">
                 · Last updated: {lastUpdatedLabel}

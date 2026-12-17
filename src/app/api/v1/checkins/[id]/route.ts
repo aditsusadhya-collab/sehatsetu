@@ -7,7 +7,11 @@ import {
 } from '@/lib/auth';
 import { detectUrgentSymptoms } from '@/lib/clinical/alerts';
 import { submitCheckinSchema } from '@/lib/contracts';
-import { enqueueAlertNotifyJob, processOutboxBatch } from '@/lib/outbox';
+import {
+  enqueueAlertNotifyJob,
+  processOutboxBatch,
+  scheduleAlertEscalationJob,
+} from '@/lib/outbox';
 import { hasActiveConsent, resolveAuthorizedPatient } from '@/lib/patient-access';
 import { checkRateLimit, rateLimitErrorResponse } from '@/lib/rate-limit';
 import { apiError, createRequestId, extractClientIp, verifySameOrigin } from '@/lib/security';
@@ -123,6 +127,7 @@ export async function POST(
 
   const row = submitted[0]!;
   if (row.alert_id) {
+    await scheduleAlertEscalationJob(row.alert_id, patientId, admin).catch(() => undefined);
     await enqueueAlertNotifyJob(row.alert_id, 'created', admin).catch(() => undefined);
   }
   if (row.alert_id || (aiSummaryConsented && process.env.LLM_API_KEY)) {

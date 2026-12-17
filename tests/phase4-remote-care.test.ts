@@ -88,7 +88,8 @@ vi.mock('@/lib/supabase/admin', () => ({
             db.outbox.push({
               id: 'out-notify',
               event_type: 'alert.notify',
-              payload: { alert_id: alertId },
+              idempotency_key: `alert.notify:${alertId}`,
+              payload: { alert_id: alertId, event: 'created' },
               attempts: 0,
               status: 'pending',
               run_after: new Date(Date.now() - 1000).toISOString(),
@@ -97,10 +98,11 @@ vi.mock('@/lib/supabase/admin', () => ({
               db.outbox.push({
                 id: 'out-escalate',
                 event_type: 'alert.escalate',
+                idempotency_key: `alert.escalate:${alertId}`,
                 payload: { alert_id: alertId },
                 attempts: 0,
                 status: 'pending',
-                run_after: new Date(Date.now() - 1000).toISOString(),
+                run_after: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
               });
             }
           }
@@ -209,7 +211,14 @@ vi.mock('@/lib/supabase/admin', () => ({
             filters.push((r) => (r[col] ?? null) === val);
             return builder;
           },
-          lte: () => builder,
+          lte: (col: string, val: unknown) => {
+            filters.push((r) => {
+              const raw = r[col];
+              if (typeof raw !== 'string' || typeof val !== 'string') return false;
+              return Date.parse(raw) <= Date.parse(val);
+            });
+            return builder;
+          },
           order: () => builder,
           limit: () => builder,
           range: () => builder,
@@ -324,77 +333,102 @@ describe('Phase 4 Gate: high BP entry reaches doctor screen and escalates if una
   });
 
   it('creates urgent alert on high BP, delivers to doctor queue, escalates, and resolves', async () => {
-    // 1. Patient submits high BP 188/122
-    const vitalRes = await postVital(
-      new Request('http://localhost:3000/api/v1/vitals', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          patientId: PATIENT_ID,
-          type: 'bp',
-          systolic: 188,
-          diastolic: 122,
-          unit: 'mmHg',
-        }),
-      })
-    );
-    expect(vitalRes.status).toBe(201);
-    const vitalJson = await vitalRes.json();
-    expect(vitalJson.severity).toBe('urgent');
-    expect(vitalJson.callEmergency).toBe(true);
-    expect(vitalJson.emergencyMessage).toBe('Call 108 / 112 now');
-    expect(db.outbox.some((j) => j.event_type === 'alert.escalate')).toBe(true);
+    // 1. Patient submits high BP 188/122 with ALERT_ESCALATION_MINUTES=2
+    const origEscMinutes = process.env.ALERT_ESCALATION_MINUTES;
+    process.env.ALERT_ESCALATION_MINUTES = '2';
+    try {
+      const vitalRes = await postVital(
+        new Request('http://localhost:3000/api/v1/vitals', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            patientId: PATIENT_ID,
+            type: 'bp',
+            systolic: 188,
+            diastolic: 122,
+            unit: 'mmHg',
+          }),
+        })
+      );
+      expect(vitalRes.status).toBe(201);
+      const vitalJson = await vitalRes.json();
+      expect(vitalJson.severity).toBe('urgent');
+      expect(vitalJson.callEmergency).toBe(true);
+      expect(vitalJson.emergencyMessage).toBe('Call 108 / 112 now');
 
-    // 2. Doctor opens alerts screen -> sees the high BP alert immediately
-    db.actor = {
-      authId: 'auth-doc-1',
-      userId: 'user-doc-1',
-      role: 'doctor',
-      status: 'active',
-      fullName: 'Dr. Arvind Mishra',
-      language: 'en',
-      villageIds: [VILLAGE_ID],
-      staffVerifiedAt: '2026-12-01T00:00:00Z',
-      aal: 'aal2',
-    };
-
-    const docAlertsRes = await getAlerts(
-      new Request('http://localhost:3000/api/v1/alerts?status=open,escalated')
-    );
-    expect(docAlertsRes.status).toBe(200);
-    const docAlerts = await docAlertsRes.json();
-    expect(docAlerts.items).toHaveLength(1);
-    expect(docAlerts.items[0]?.severity).toBe('urgent');
-    expect(docAlerts.items[0]?.reason).toContain('188/122');
-
-    // 3. If unacknowledged when 15-min escalation job fires, alert status becomes 'escalated'
-    // and an escalated notification job is enqueued
-    await processOutboxBatch(10);
-    expect(db.alerts[0]?.status).toBe('escalated');
-    expect(
-      db.outbox.some(
+      // Immediate worker run in vitals route dispatches alert.notify right away
+      const notifyJob = db.outbox.find(
         (j) =>
           j.event_type === 'alert.notify' &&
-          (j.payload as { event?: string })?.event === 'escalated'
-      )
-    ).toBe(true);
+          (j.payload as { event?: string })?.event !== 'escalated'
+      );
+      expect(notifyJob?.status).toBe('done');
 
-    // 4. Doctor resolves the escalated alert with a resolution note
-    const alertId = docAlerts.items[0]!.id as string;
-    const resolveRes = await patchAlert(
-      new Request(`http://localhost:3000/api/v1/alerts/${alertId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          status: 'resolved',
-          resolutionNote: 'Contacted patient and adjusted Amlodipine',
+      // alert.escalate is scheduled ~2 min in the future and NOT due immediately
+      const escJob = db.outbox.find((j) => j.event_type === 'alert.escalate');
+      expect(escJob?.status).toBe('pending');
+      const runAfterDeltaMs = Date.parse(String(escJob?.run_after)) - Date.now();
+      expect(runAfterDeltaMs).toBeGreaterThan(60_000);
+      expect(runAfterDeltaMs).toBeLessThanOrEqual(2 * 60_000 + 5000);
+
+      // Running worker before due time keeps alert open
+      await processOutboxBatch(10);
+      expect(db.alerts[0]?.status).toBe('open');
+
+      // 2. Doctor opens alerts screen -> sees the high BP alert immediately
+      db.actor = {
+        authId: 'auth-doc-1',
+        userId: 'user-doc-1',
+        role: 'doctor',
+        status: 'active',
+        fullName: 'Dr. Arvind Mishra',
+        language: 'en',
+        villageIds: [VILLAGE_ID],
+        staffVerifiedAt: '2026-12-01T00:00:00Z',
+        aal: 'aal2',
+      };
+
+      const docAlertsRes = await getAlerts(
+        new Request('http://localhost:3000/api/v1/alerts?status=open,escalated')
+      );
+      expect(docAlertsRes.status).toBe(200);
+      const docAlerts = await docAlertsRes.json();
+      expect(docAlerts.items).toHaveLength(1);
+      expect(docAlerts.items[0]?.severity).toBe('urgent');
+      expect(docAlerts.items[0]?.reason).toContain('188/122');
+
+      // 3. Once 2 minutes elapse and worker runs, alert status becomes 'escalated'
+      // and an escalated notification job is enqueued
+      await processOutboxBatch(10, { now: new Date(Date.now() + 2 * 60 * 1000 + 5000) });
+      expect(db.alerts[0]?.status).toBe('escalated');
+      expect(
+        db.outbox.some(
+          (j) =>
+            j.event_type === 'alert.notify' &&
+            (j.payload as { event?: string })?.event === 'escalated'
+        )
+      ).toBe(true);
+
+      // 4. Doctor resolves the escalated alert with a resolution note
+      const alertId = docAlerts.items[0]!.id as string;
+      const resolveRes = await patchAlert(
+        new Request(`http://localhost:3000/api/v1/alerts/${alertId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            status: 'resolved',
+            resolutionNote: 'Contacted patient and adjusted Amlodipine',
+          }),
         }),
-      }),
-      { params: Promise.resolve({ id: alertId }) }
-    );
-    expect(resolveRes.status).toBe(200);
-    const resolveJson = await resolveRes.json();
-    expect(resolveJson.status).toBe('resolved');
+        { params: Promise.resolve({ id: alertId }) }
+      );
+      expect(resolveRes.status).toBe(200);
+      const resolveJson = await resolveRes.json();
+      expect(resolveJson.status).toBe('resolved');
+    } finally {
+      if (origEscMinutes !== undefined) process.env.ALERT_ESCALATION_MINUTES = origEscMinutes;
+      else delete process.env.ALERT_ESCALATION_MINUTES;
+    }
   });
 
   it('triggers urgent alert and emergency prompt on urgent check-in symptom', async () => {
@@ -418,5 +452,7 @@ describe('Phase 4 Gate: high BP entry reaches doctor screen and escalates if una
     expect(json.urgentSymptoms).toContain('chest pain');
     expect(db.alerts).toHaveLength(1);
     expect(db.outbox.some((j) => j.event_type === 'checkin.summarize')).toBe(true);
+    expect(db.outbox.some((j) => j.event_type === 'alert.notify' && j.status === 'done')).toBe(true);
+    expect(db.outbox.some((j) => j.event_type === 'alert.escalate' && j.status === 'pending')).toBe(true);
   });
 });

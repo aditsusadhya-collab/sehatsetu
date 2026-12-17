@@ -1,5 +1,6 @@
 import type { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { deriveReadingWithUnit, formatAlertNotificationText } from './message';
+import { getAlertEscalationMinutes } from '@/lib/clinical/alerts';
 import {
   filterDeliverableRecipients,
   parseDemoNotifyRecipients,
@@ -254,7 +255,7 @@ export async function deliverAlertNotification(params: {
   const escalatedAfterMinutes =
     !Number.isNaN(createdMs) && !Number.isNaN(escalatedMs)
       ? Math.max(1, Math.round((escalatedMs - createdMs) / 60000))
-      : 15;
+      : getAlertEscalationMinutes(env);
   const occurredAt =
     event === 'escalated' ? (alert.escalated_at ?? new Date().toISOString()) : alert.created_at;
 

@@ -1,3 +1,33 @@
+export const DEFAULT_ALERT_ESCALATION_MINUTES = 15;
+export const MIN_ALERT_ESCALATION_MINUTES = 1;
+export const MAX_ALERT_ESCALATION_MINUTES = 60;
+
+/**
+ * Parses and bounds ALERT_ESCALATION_MINUTES (integer 1-60, default 15).
+ */
+export function parseAlertEscalationMinutes(
+  raw: string | number | undefined | null
+): number {
+  if (raw === undefined || raw === null || raw === '') {
+    return DEFAULT_ALERT_ESCALATION_MINUTES;
+  }
+  const parsed = typeof raw === 'number' ? raw : Number(String(raw).trim());
+  if (
+    !Number.isInteger(parsed) ||
+    parsed < MIN_ALERT_ESCALATION_MINUTES ||
+    parsed > MAX_ALERT_ESCALATION_MINUTES
+  ) {
+    return DEFAULT_ALERT_ESCALATION_MINUTES;
+  }
+  return parsed;
+}
+
+export function getAlertEscalationMinutes(
+  env: Record<string, string | undefined> = process.env
+): number {
+  return parseAlertEscalationMinutes(env.ALERT_ESCALATION_MINUTES);
+}
+
 export interface EffectiveThreshold {
   type: 'bp_systolic' | 'bp_diastolic' | 'blood_glucose';
   urgentLow: number | null;

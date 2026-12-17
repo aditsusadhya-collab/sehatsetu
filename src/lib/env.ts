@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+  DEFAULT_ALERT_ESCALATION_MINUTES,
+  MAX_ALERT_ESCALATION_MINUTES,
+  MIN_ALERT_ESCALATION_MINUTES,
+} from '@/lib/clinical/alerts';
 
 const publicEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
@@ -14,6 +19,12 @@ const serverEnvSchema = publicEnvSchema.extend({
   LLM_API_KEY: z.string().min(1).optional(),
   CRON_SECRET: z.string().min(1).optional(),
   APP_URL: z.string().url().default('http://localhost:3000'),
+  ALERT_ESCALATION_MINUTES: z.coerce
+    .number()
+    .int()
+    .min(MIN_ALERT_ESCALATION_MINUTES)
+    .max(MAX_ALERT_ESCALATION_MINUTES)
+    .default(DEFAULT_ALERT_ESCALATION_MINUTES),
   NOTIFY_PROVIDER: z.enum(['telegram', 'whatsapp_cloud', 'stub']).optional(),
   TELEGRAM_BOT_TOKEN: z.string().min(1).optional(),
   WHATSAPP_ACCESS_TOKEN: z.string().min(1).optional(),
@@ -62,6 +73,7 @@ export function getServerEnv() {
     LLM_API_KEY: process.env.LLM_API_KEY || undefined,
     CRON_SECRET: process.env.CRON_SECRET || undefined,
     APP_URL: process.env.APP_URL || 'http://localhost:3000',
+    ALERT_ESCALATION_MINUTES: process.env.ALERT_ESCALATION_MINUTES || undefined,
     NOTIFY_PROVIDER: process.env.NOTIFY_PROVIDER || undefined,
     TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN || undefined,
     WHATSAPP_ACCESS_TOKEN: process.env.WHATSAPP_ACCESS_TOKEN || undefined,
@@ -102,6 +114,19 @@ export function validateProductionEnv(
 
   if (env.LLM_PROVIDER && isPlaceholderValue(env.LLM_API_KEY)) {
     issues.push('LLM_API_KEY (required when LLM_PROVIDER is set)');
+  }
+
+  if (env.ALERT_ESCALATION_MINUTES !== undefined && env.ALERT_ESCALATION_MINUTES !== '') {
+    const minutes = Number(env.ALERT_ESCALATION_MINUTES.trim());
+    if (
+      !Number.isInteger(minutes) ||
+      minutes < MIN_ALERT_ESCALATION_MINUTES ||
+      minutes > MAX_ALERT_ESCALATION_MINUTES
+    ) {
+      issues.push(
+        `ALERT_ESCALATION_MINUTES (must be an integer ${MIN_ALERT_ESCALATION_MINUTES}-${MAX_ALERT_ESCALATION_MINUTES})`
+      );
+    }
   }
 
   const notifyProvider = env.NOTIFY_PROVIDER?.trim().toLowerCase();
