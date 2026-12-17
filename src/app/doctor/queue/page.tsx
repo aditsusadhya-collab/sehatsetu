@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { PortalShell } from '@/components/PortalShell';
+import { PortalShell, type CurrentActor } from '@/components/PortalShell';
 import { StatusBadge } from '@/components/StatusBadge';
 
 interface QueueItem {
@@ -26,7 +26,7 @@ interface UpcomingVisit {
   status: string;
 }
 
-function DoctorQueueContent() {
+function DoctorQueueContent({ actor }: { actor: CurrentActor }) {
   const [items, setItems] = useState<QueueItem[]>([]);
   const [visits, setVisits] = useState<UpcomingVisit[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,8 +70,11 @@ function DoctorQueueContent() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface p-5">
         <div>
-          <h1 className="font-serif text-xl font-bold text-primary-dark">Visit-Day Patient Queue</h1>
+          <h1 className="font-serif text-xl font-bold text-primary-dark">
+            Visit-Day Patient Queue — {actor.fullName}
+          </h1>
           <p className="text-sm text-muted">
+            {actor.division ? `${actor.division} · ` : ''}
             Patients with urgent alerts or booked visits appear at the top.
           </p>
         </div>
@@ -159,7 +162,7 @@ function DoctorQueueContent() {
 export default function DoctorQueuePage() {
   return (
     <PortalShell expectedRole="doctor" title="Visit Queue">
-      {() => <DoctorQueueContent />}
+      {(actor) => <DoctorQueueContent actor={actor} />}
     </PortalShell>
   );
 }

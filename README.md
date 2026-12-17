@@ -48,9 +48,9 @@ flowchart TD
 
 ## Demo Credentials & Runbook
 
-See [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md) for the seeded fictional demo accounts, doctor/admin TOTP onboarding, pre-demo warm-up steps, and [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) for the 4:30 presentation flow.
+See [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md), [docs/DEMO_ACCOUNTS.md](docs/DEMO_ACCOUNTS.md) for the 13 seeded fictional `@sehatsafe.example` personas, and [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) for the 4:30 presentation flow.
 
-- **One-click landing panel (`Try the demo`)**: Controlled by `DEMO_MODE` (`false` by default; `POST /api/v1/auth/demo` returns `404` when off). Only whitelisted `patient`, `health_worker`, and `pharmacist` accounts can use it; `doctor` and `admin` always stay protected by password + TOTP MFA.
+- **One-click demo login (`/login` & landing `Try the demo`)**: Controlled by server env `DEMO_MODE` (`false` by default; `POST /api/v1/auth/demo-login` returns `404` when off). Only flagged `@sehatsafe.example` accounts keyed by `accountKey` are accepted; `doctor` and `admin` still complete a real server-side TOTP MFA challenge (`DEMO_TOTP_SECRETS`) to reach `aal2`. Never enable `DEMO_MODE` on a real-patient database.
 
 ---
 
@@ -61,7 +61,7 @@ See [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md) for the seeded fictional demo a
 3. Apply migrations & seed fictional demo data:
    ```powershell
    npx supabase db push --remote
-   npm run seed
+   npm run seed:demo -- --confirm-demo-db
    ```
 4. Verify locally (no database required for type-check, lint, prompt check, and offline unit tests):
    ```powershell

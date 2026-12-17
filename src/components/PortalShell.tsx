@@ -12,7 +12,7 @@ import { useMotionSettings } from '@/components/motion/MotionProvider';
 import { MfaGate } from '@/components/MfaGate';
 import { PortalFooter } from '@/components/PortalFooter';
 import { StatusBadge } from '@/components/StatusBadge';
-import { getPatientCopy, readStoredLanguage, writeStoredLanguage } from '@/lib/i18n';
+import { getCopy, getPatientCopy, readStoredLanguage, writeStoredLanguage } from '@/lib/i18n';
 
 export interface CurrentActor {
   userId: string;
@@ -23,6 +23,9 @@ export interface CurrentActor {
   villageIds: string[];
   staffVerifiedAt: string | null;
   mfaRequired: boolean;
+  division?: string | null;
+  patientCode?: string | null;
+  demoMode?: boolean;
 }
 
 const ROLE_NAV_LINKS: Record<
@@ -182,6 +185,16 @@ export function PortalShell({ expectedRole, title, titleHi, children }: PortalSh
               <span className="rounded border border-white/25 bg-white/10 px-2 py-0.5 text-xs font-medium text-white">
                 {displayTitle}
               </span>
+              {actor?.division && (
+                <span className="rounded border border-white/20 bg-white/10 px-2 py-0.5 text-xs text-white/95">
+                  {actor.division}
+                </span>
+              )}
+              {actor?.patientCode && (
+                <span className="rounded border border-white/20 bg-white/10 px-2 py-0.5 font-mono text-xs text-white">
+                  {actor.patientCode}
+                </span>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -210,6 +223,14 @@ export function PortalShell({ expectedRole, title, titleHi, children }: PortalSh
                 <Icon name="ambulance" size={16} />
                 <span className="font-mono tabular-nums">108 / 112</span>
               </Link>
+              {actor?.demoMode && (
+                <Link
+                  href="/login#demo-picker"
+                  className="inline-flex min-h-11 items-center rounded border border-white/35 bg-white/15 px-3 text-xs font-medium text-white hover:bg-white/25"
+                >
+                  {getCopy(lang).demo.switchUser}
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={handleLogout}
