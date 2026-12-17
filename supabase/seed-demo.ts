@@ -432,8 +432,10 @@ async function main() {
           .eq('name', sector.name)
           .eq('district', sector.district)
           .eq('state', sector.state)
-          .maybeSingle();
-        const existing = assertDbNullable(existingRes, 'select core.villages');
+          .order('created_at', { ascending: true })
+          .limit(1);
+        const existingRows = assertDbResult(existingRes, 'select core.villages');
+        const existing = existingRows[0];
         if (existing) {
           vMap.set(sector.sectorCode, existing.id);
           counts.updated += 1;
@@ -495,24 +497,40 @@ async function main() {
     const { rampurPharmacyId, devipurPharmacyId } = await runStep('pharmacies', async () => {
       const counts: StepCounts = { created: 0, updated: 0 };
       const ensurePharmacy = async (name: string, villageId: string): Promise<string> => {
-        const res = await admin
+        const scopedRes = await admin
           .schema('pharmacy')
           .from('pharmacies')
           .select('id, village_id')
           .eq('name', name)
-          .maybeSingle();
-        const byName = assertDbNullable(res, `select pharmacy(${name})`);
-        if (byName) {
-          if (byName.village_id !== villageId) {
+          .eq('village_id', villageId)
+          .order('created_at', { ascending: true })
+          .limit(1);
+        const scopedRows = assertDbResult(scopedRes, `select pharmacy(${name}, sector)`);
+        if (scopedRows[0]) {
+          counts.updated += 1;
+          return scopedRows[0].id;
+        }
+
+        const anyRes = await admin
+          .schema('pharmacy')
+          .from('pharmacies')
+          .select('id, village_id')
+          .eq('name', name)
+          .order('created_at', { ascending: true })
+          .limit(1);
+        const anyRows = assertDbResult(anyRes, `select pharmacy(${name})`);
+        const match = anyRows[0];
+        if (match) {
+          if (match.village_id !== villageId) {
             const upd = await admin
               .schema('pharmacy')
               .from('pharmacies')
               .update({ village_id: villageId })
-              .eq('id', byName.id);
+              .eq('id', match.id);
             assertDbResult(upd, `update pharmacy(${name})`);
           }
           counts.updated += 1;
-          return byName.id;
+          return match.id;
         }
 
         const ins = await admin
