@@ -3,7 +3,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { PortalShell } from '@/components/PortalShell';
 import { StatusBadge } from '@/components/StatusBadge';
-import type { ConsentPurpose } from '@/types/database';
+import { getPatientCopy, patientEn } from '@/lib/i18n';
+import type { AiProviderDisclosure } from '@/lib/ai/provider-info';
+import type { ConsentPurpose, Language } from '@/types/database';
 
 interface ConsentItem {
   purpose: ConsentPurpose;
@@ -12,48 +14,33 @@ interface ConsentItem {
   revokedAt: string | null;
 }
 
-const CONSENT_DESCRIPTIONS: Record<ConsentPurpose, { title: string; desc: string }> = {
-  record_upload: {
-    title: 'Store Medical Records',
-    desc: 'Allows uploading prescriptions and lab reports into your private record.',
-  },
-  ai_ocr: {
-    title: 'Machine Text Extraction (OCR, reviewed by clinician)',
-    desc: 'Allows machine extraction of uploaded files to draft unverified text for clinician review.',
-  },
-  ai_checkin_summary: {
-    title: 'Weekly Check-in Summaries',
-    desc: 'Allows machine-generated summarizing (reviewed by clinician) of your 7-day check-in answers.',
-  },
-  care_sharing: {
-    title: 'Care Team Sharing',
-    desc: 'Allows your assigned village health worker and visiting doctor to review your history.',
-  },
-};
-
-function PatientPrivacyContent() {
+function PatientPrivacyContent({ language }: { language: Language }) {
+  const t = getPatientCopy(language).privacy;
   const [items, setItems] = useState<ConsentItem[]>([]);
+  const [aiNotice, setAiNotice] = useState<AiProviderDisclosure | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyPurpose, setBusyPurpose] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   const fetchConsents = useCallback(async () => {
+    const errCopy = getPatientCopy(language).privacy;
     try {
       const res = await fetch('/api/v1/consents', { cache: 'no-store' });
       const json = await res.json();
       if (!res.ok) {
-        setError(json?.message ?? 'Unable to load consents');
+        setError(json?.message ?? errCopy.unableToLoad);
         return;
       }
       setError(null);
       setItems((json.items ?? []) as ConsentItem[]);
+      setAiNotice((json.aiProcessingNotice as AiProviderDisclosure | undefined) ?? null);
     } catch {
-      setError('Network error loading privacy settings');
+      setError(errCopy.networkErrorLoad);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [language]);
 
   useEffect(() => {
     let active = true;
@@ -83,17 +70,16 @@ function PatientPrivacyContent() {
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json?.message ?? 'Unable to update consent');
+        setError(json?.message ?? t.unableToUpdate);
         return;
       }
+      const purposeTitle = t.purposes[purpose].title;
       setMessage(
-        currentlyGranted
-          ? `Revoked consent for ${purpose}.`
-          : `Granted consent for ${purpose}.`
+        (currentlyGranted ? t.revokedTemplate : t.grantedTemplate).replace('{purpose}', purposeTitle)
       );
       await loadConsents();
     } catch {
-      setError('Network error updating consent');
+      setError(t.networkErrorUpdate);
     } finally {
       setBusyPurpose(null);
     }
@@ -102,10 +88,8 @@ function PatientPrivacyContent() {
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="rounded-lg border border-border bg-surface p-6">
-        <h1 className="text-xl font-semibold text-ink">Privacy & Consents</h1>
-        <p className="mt-1 text-sm text-muted">
-          You control how your records are stored and processed. Revoking consent takes effect immediately.
-        </p>
+        <h1 className="text-xl font-semibold text-ink">{t.title}</h1>
+        <p className="mt-1 text-sm text-muted">{t.subtitle}</p>
       </div>
 
       {error && (
@@ -121,47 +105,52 @@ function PatientPrivacyContent() {
 
       {loading ? (
         <div className="rounded-lg border border-border bg-surface p-6 text-sm text-muted">
-          Loading consents...
+          {t.loadingConsents}
         </div>
       ) : (
         items.map((item) => {
-          const info = CONSENT_DESCRIPTIONS[item.purpose];
+          const info = t.purposes[item.purpose];
           return (
             <div key={item.purpose} className="rounded-lg border border-border bg-surface p-5">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h2 className="text-base font-medium text-ink">{info.title}</h2>
-                  <p className="text-sm text-muted">{info.desc}</p>
+                  <p className="text-sm text-muted">
+                    {info.desc}
+                    {(item.purpose === 'ai_ocr' || item.purpose === 'ai_checkin_summary') &&
+                      aiNotice &&
+                      ` (${language === 'hi' ? aiNotice.summaryHi : aiNotice.summaryEn})`}
+                  </p>
                 </div>
                 <StatusBadge
                   tone={item.granted ? 'ok' : 'warn'}
-                  label={item.granted ? 'Granted' : 'Revoked / Off'}
+                  label={item.granted ? t.grantedBadge : t.revokedBadge}
                 />
               </div>
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs text-muted">
                   {item.granted && item.grantedAt
-                    ? `Granted: ${new Date(item.grantedAt).toLocaleString()}`
+                    ? `${t.grantedPrefix} ${new Date(item.grantedAt).toLocaleString(language === 'hi' ? 'hi-IN' : 'en-IN')}`
                     : item.revokedAt
-                    ? `Revoked: ${new Date(item.revokedAt).toLocaleString()}`
-                    : 'Not granted yet'}
+                    ? `${t.revokedPrefix} ${new Date(item.revokedAt).toLocaleString(language === 'hi' ? 'hi-IN' : 'en-IN')}`
+                    : t.notGrantedYet}
                 </span>
                 <button
                   type="button"
                   disabled={busyPurpose === item.purpose}
                   onClick={() => toggleConsent(item.purpose, item.granted)}
-                  className={`min-h-11 rounded-md px-4 text-sm font-medium ${
+                  className={`min-h-11 rounded-md px-4 py-2 text-sm font-medium ${
                     item.granted
                       ? 'border border-status-urgent/40 bg-status-urgent-bg text-status-urgent'
                       : 'bg-primary text-white'
                   } disabled:opacity-60`}
                 >
                   {busyPurpose === item.purpose
-                    ? 'Saving...'
+                    ? t.saving
                     : item.granted
-                    ? 'Revoke Consent'
-                    : 'Grant Consent'}
+                    ? t.revokeConsent
+                    : t.grantConsent}
                 </button>
               </div>
             </div>
@@ -174,8 +163,12 @@ function PatientPrivacyContent() {
 
 export default function PatientPrivacyPage() {
   return (
-    <PortalShell expectedRole="patient" title="Privacy">
-      {() => <PatientPrivacyContent />}
+    <PortalShell
+      expectedRole="patient"
+      title={patientEn.shell.titles.privacy}
+      titleHi={getPatientCopy('hi').shell.titles.privacy}
+    >
+      {(actor) => <PatientPrivacyContent language={actor.language} />}
     </PortalShell>
   );
 }

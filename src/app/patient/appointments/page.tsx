@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { PortalShell } from '@/components/PortalShell';
 import { StatusBadge } from '@/components/StatusBadge';
+import { getPatientCopy, patientEn } from '@/lib/i18n';
+import type { Language } from '@/types/database';
 
 interface SlotOption {
   visitId: string;
@@ -29,7 +31,8 @@ interface ReferralItem {
   outcomeNote: string | null;
 }
 
-function PatientAppointmentsContent() {
+function PatientAppointmentsContent({ language }: { language: Language }) {
+  const t = getPatientCopy(language).appointments;
   const [slots, setSlots] = useState<SlotOption[]>([]);
   const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
   const [referrals, setReferrals] = useState<ReferralItem[]>([]);
@@ -39,6 +42,7 @@ function PatientAppointmentsContent() {
   const [success, setSuccess] = useState<string | null>(null);
 
   const fetchAll = useCallback(async () => {
+    const errCopy = getPatientCopy(language).appointments;
     try {
       const [slotsRes, apptRes, refRes] = await Promise.all([
         fetch('/api/v1/slots', { cache: 'no-store' }),
@@ -51,7 +55,7 @@ function PatientAppointmentsContent() {
         refRes.json(),
       ]);
       if (!slotsRes.ok || !apptRes.ok || !refRes.ok) {
-        setError('Unable to load appointments and referrals');
+        setError(errCopy.unableToLoad);
         return;
       }
       setError(null);
@@ -59,11 +63,11 @@ function PatientAppointmentsContent() {
       setAppointments((apptJson.items ?? []) as AppointmentItem[]);
       setReferrals((refJson.items ?? []) as ReferralItem[]);
     } catch {
-      setError('Network error loading visits and referrals');
+      setError(errCopy.networkErrorLoad);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [language]);
 
   useEffect(() => {
     let active = true;
@@ -96,13 +100,13 @@ function PatientAppointmentsContent() {
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json?.message ?? 'Unable to book slot');
+        setError(json?.message ?? t.unableToBook);
         return;
       }
-      setSuccess(`Booked appointment for ${option.label}.`);
+      setSuccess(t.bookedSuccessTemplate.replace('{label}', option.label));
       await loadAll();
     } catch {
-      setError('Network error booking slot');
+      setError(t.networkErrorBook);
     } finally {
       setBusyKey(null);
     }
@@ -123,13 +127,13 @@ function PatientAppointmentsContent() {
       });
       if (!res.ok) {
         const json = await res.json();
-        setError(json?.message ?? 'Unable to cancel appointment');
+        setError(json?.message ?? t.unableToCancel);
         return;
       }
-      setSuccess('Appointment cancelled.');
+      setSuccess(t.cancelledSuccess);
       await loadAll();
     } catch {
-      setError('Network error cancelling appointment');
+      setError(t.networkErrorCancel);
     } finally {
       setBusyKey(null);
     }
@@ -138,10 +142,8 @@ function PatientAppointmentsContent() {
   return (
     <div className="space-y-6">
       <div className="rounded-lg border border-border bg-surface p-5">
-        <h1 className="text-xl font-semibold text-ink">Appointments & Specialist Referrals</h1>
-        <p className="mt-1 text-sm text-muted">
-          Book an upcoming 15-day village doctor slot and track specialist referrals.
-        </p>
+        <h1 className="text-xl font-semibold text-ink">{t.title}</h1>
+        <p className="mt-1 text-sm text-muted">{t.subtitle}</p>
       </div>
 
       {error && (
@@ -156,13 +158,11 @@ function PatientAppointmentsContent() {
       )}
 
       <section className="space-y-3 rounded-lg border border-border bg-surface p-5">
-        <h2 className="text-lg font-semibold text-ink">Book Doctor Visit Slot</h2>
+        <h2 className="text-lg font-semibold text-ink">{t.bookSectionTitle}</h2>
         {loading ? (
-          <p className="text-sm text-muted">Loading available slots...</p>
+          <p className="text-sm text-muted">{t.loadingSlots}</p>
         ) : slots.length === 0 ? (
-          <p className="text-sm text-muted">
-            No upcoming doctor visit slots published for your village yet.
-          </p>
+          <p className="text-sm text-muted">{t.noSlots}</p>
         ) : (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {slots.slice(0, 8).map((s) => (
@@ -171,12 +171,12 @@ function PatientAppointmentsContent() {
                 type="button"
                 disabled={busyKey === s.slot}
                 onClick={() => bookSlot(s)}
-                className="flex min-h-11 items-center justify-between rounded-md border border-border bg-canvas px-3 text-sm text-ink hover:border-primary disabled:opacity-60"
+                className="flex min-h-11 items-center justify-between gap-2 rounded-md border border-border bg-canvas px-3 py-2 text-left text-sm text-ink hover:border-primary disabled:opacity-60"
               >
                 <span>
                   {s.villageName} · {s.label}
                 </span>
-                <span className="font-medium text-primary">Book</span>
+                <span className="shrink-0 font-medium text-primary">{t.bookButton}</span>
               </button>
             ))}
           </div>
@@ -184,10 +184,10 @@ function PatientAppointmentsContent() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-ink">My Appointments</h2>
+        <h2 className="text-lg font-semibold text-ink">{t.myAppointmentsTitle}</h2>
         {appointments.length === 0 ? (
           <div className="rounded-lg border border-border bg-surface p-4 text-sm text-muted">
-            No appointments booked yet.
+            {t.noAppointments}
           </div>
         ) : (
           appointments.map((a) => (
@@ -196,10 +196,12 @@ function PatientAppointmentsContent() {
               className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface p-4"
             >
               <div>
-                <p className="font-medium text-ink">{new Date(a.slot).toLocaleString()}</p>
+                <p className="font-medium text-ink">
+                  {new Date(a.slot).toLocaleString(language === 'hi' ? 'hi-IN' : 'en-IN')}
+                </p>
                 <StatusBadge
                   tone={a.status === 'completed' ? 'ok' : a.status === 'cancelled' ? 'urgent' : 'neutral'}
-                  label={a.status}
+                  label={t.appointmentStatus[a.status as keyof typeof t.appointmentStatus] ?? a.status}
                 />
               </div>
               {a.status === 'booked' && (
@@ -209,7 +211,7 @@ function PatientAppointmentsContent() {
                   onClick={() => cancelAppointment(a.id)}
                   className="min-h-11 rounded-md border border-status-urgent/40 bg-status-urgent-bg px-3 text-sm text-status-urgent"
                 >
-                  Cancel
+                  {t.cancelButton}
                 </button>
               )}
             </div>
@@ -218,10 +220,10 @@ function PatientAppointmentsContent() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-ink">My Specialist Referrals</h2>
+        <h2 className="text-lg font-semibold text-ink">{t.myReferralsTitle}</h2>
         {referrals.length === 0 ? (
           <div className="rounded-lg border border-border bg-surface p-4 text-sm text-muted">
-            No referrals issued.
+            {t.noReferrals}
           </div>
         ) : (
           referrals.map((r) => (
@@ -232,14 +234,17 @@ function PatientAppointmentsContent() {
                 </h3>
                 <StatusBadge
                   tone={r.status === 'closed' ? 'ok' : r.status === 'missed' ? 'urgent' : 'warn'}
-                  label={r.status}
+                  label={t.referralStatus[r.status as keyof typeof t.referralStatus] ?? r.status}
                 />
               </div>
               <p className="text-sm text-muted">
-                Urgency: {r.urgency} · Due by: {r.dueBy}
+                {t.urgencyLabel} {t.urgencyMap[r.urgency as keyof typeof t.urgencyMap] ?? r.urgency} ·{' '}
+                {t.dueByLabel} {r.dueBy}
               </p>
               {r.outcomeNote && (
-                <p className="text-sm text-ink">Outcome: {r.outcomeNote}</p>
+                <p className="text-sm text-ink">
+                  {t.outcomeLabel} {r.outcomeNote}
+                </p>
               )}
             </div>
           ))
@@ -251,8 +256,12 @@ function PatientAppointmentsContent() {
 
 export default function PatientAppointmentsPage() {
   return (
-    <PortalShell expectedRole="patient" title="Appointments & Referrals">
-      {() => <PatientAppointmentsContent />}
+    <PortalShell
+      expectedRole="patient"
+      title={patientEn.shell.titles.appointments}
+      titleHi={getPatientCopy('hi').shell.titles.appointments}
+    >
+      {(actor) => <PatientAppointmentsContent language={actor.language} />}
     </PortalShell>
   );
 }

@@ -7,7 +7,11 @@ import {
 } from '@/lib/auth';
 import { detectUrgentSymptoms } from '@/lib/clinical/alerts';
 import { submitCheckinSchema } from '@/lib/contracts';
-import { processOutboxBatch } from '@/lib/outbox';
+import {
+  enqueueAlertNotifyJob,
+  processOutboxBatch,
+  scheduleAlertEscalationJob,
+} from '@/lib/outbox';
 import { hasActiveConsent, resolveAuthorizedPatient } from '@/lib/patient-access';
 import { checkRateLimit, rateLimitErrorResponse } from '@/lib/rate-limit';
 import { apiError, createRequestId, extractClientIp, verifySameOrigin } from '@/lib/security';
@@ -121,11 +125,15 @@ export async function POST(
     return apiError('DB_ERROR', 'Unable to submit check-in', 500, requestId);
   }
 
-  if (aiSummaryConsented && process.env.LLM_API_KEY) {
+  const row = submitted[0]!;
+  if (row.alert_id) {
+    await scheduleAlertEscalationJob(row.alert_id, patientId, admin).catch(() => undefined);
+    await enqueueAlertNotifyJob(row.alert_id, 'created', admin).catch(() => undefined);
+  }
+  if (row.alert_id || (aiSummaryConsented && process.env.LLM_API_KEY)) {
     await processOutboxBatch(5).catch(() => undefined);
   }
 
-  const row = submitted[0]!;
   const callEmergency = urgentMatches.length > 0;
   const responseBody = {
     checkinId: row.checkin_id,

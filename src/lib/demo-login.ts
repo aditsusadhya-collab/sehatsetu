@@ -1,0 +1,15 @@
+export {
+  DEMO_ACCOUNTS,
+  DEMO_ACCOUNT_BY_EMAIL,
+  DEMO_ACCOUNT_BY_KEY,
+  DEMO_EMAIL_DOMAIN,
+  deterministicDemoUuid,
+  getSafeDemoAccountsForUi,
+  isDemoModeEnabled,
+  isEligibleDemoAuthUser,
+  logDemoModeStartupWarningOnce,
+  resolveDemoAccountByEmail,
+  resolveDemoAccountByKey,
+  type DemoAccountSpec,
+  type SafeDemoAccountCard,
+} from '@/lib/demo-accounts';

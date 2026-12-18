@@ -5,7 +5,11 @@ import {
   hasAllowedRole,
   storeIdempotency,
 } from '@/lib/auth';
-import { findAllergyMatches } from '@/lib/clinical/allergy-check';
+import {
+  ALLERGY_CHECK_DISCLAIMER,
+  findAllergyMatches,
+  formatAllergyWarningText,
+} from '@/lib/clinical/allergy-check';
 import { createPrescriptionSchema } from '@/lib/contracts';
 import { resolveAuthorizedPatient } from '@/lib/patient-access';
 import { checkRateLimit, rateLimitErrorResponse } from '@/lib/rate-limit';
@@ -96,7 +100,7 @@ export async function POST(request: Request) {
     return apiError('MEDICINE_NOT_FOUND', 'One or more medicines were not found in catalog', 400, requestId);
   }
 
-  const warnings = findAllergyMatches(
+  const allergyCheck = findAllergyMatches(
     meds.map((m) => ({ medicineId: m.id, genericName: m.generic_name })),
     (allergiesRes.data ?? []).map((a) => ({
       substance: a.substance,
@@ -105,13 +109,13 @@ export async function POST(request: Request) {
     }))
   );
 
-  if (warnings.length > 0 && !input.acknowledgeAllergyWarning) {
-    const summary = warnings
-      .map((w) => `${w.genericName} matches recorded allergy ${w.allergySubstance} (${w.severity})`)
-      .join('; ');
+  // Hard/acknowledgement block applies ONLY to clinically verified allergies;
+  // patient-reported unverified allergies never block prescribing.
+  if (allergyCheck.verified.length > 0 && !input.acknowledgeAllergyWarning) {
+    const summary = allergyCheck.verified.map(formatAllergyWarningText).join('; ');
     return apiError(
       'ALLERGY_WARNING',
-      `Allergy warning: ${summary}. Confirm override or choose another medicine.`,
+      `Allergy warning: ${summary}. (${ALLERGY_CHECK_DISCLAIMER}.) Confirm override or choose another medicine.`,
       409,
       requestId
     );
@@ -136,7 +140,8 @@ export async function POST(request: Request) {
     patientId: row.patient_id,
     itemCount: row.item_count,
     doseLogCount: row.dose_log_count,
-    allergyWarningsAcknowledged: warnings.length,
+    allergyWarningsAcknowledged: allergyCheck.verified.length,
+    unverifiedAllergyNotices: allergyCheck.unverified.length,
   };
 
   await storeIdempotency(idempotencyKey, routeKey, auth.actor.userId, 201, responseBody);

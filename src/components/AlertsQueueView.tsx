@@ -5,7 +5,14 @@ import Link from 'next/link';
 import { Icon } from '@/components/Icon';
 import { AnimatedList } from '@/components/motion/AnimatedList';
 import { StatusBadge } from '@/components/StatusBadge';
+import { DEFAULT_ALERT_ESCALATION_MINUTES } from '@/lib/clinical/alerts';
 import { useLivePolling } from '@/lib/hooks/useLivePolling';
+
+export interface AlertNotificationStatus {
+  status: 'sent' | 'failed';
+  channel: string | null;
+  at: string;
+}
 
 export interface AlertRow {
   id: string;
@@ -17,6 +24,48 @@ export interface AlertRow {
   resolutionNote: string | null;
   escalatedAt: string | null;
   createdAt: string;
+  notification?: AlertNotificationStatus | null;
+}
+
+function formatElapsedSince(isoDate: string, nowMs: number | null): string {
+  if (nowMs === null) return 'just raised';
+  const createdMs = Date.parse(isoDate);
+  if (Number.isNaN(createdMs)) return 'just raised';
+  const diffMin = Math.max(0, Math.floor((nowMs - createdMs) / 60_000));
+  if (diffMin < 1) return 'just now';
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const hours = Math.floor(diffMin / 60);
+  const mins = diffMin % 60;
+  return mins > 0 ? `${hours}h ${mins}m ago` : `${hours}h ago`;
+}
+
+function formatDeliveryLabel(alert: AlertRow): { text: string; delivered: boolean } | null {
+  if (alert.notification?.status === 'sent') {
+    const channelName =
+      alert.notification.channel === 'telegram'
+        ? 'Telegram'
+        : alert.notification.channel === 'whatsapp_cloud'
+        ? 'WhatsApp'
+        : alert.notification.channel === 'stub'
+        ? 'Stub'
+        : 'External';
+    const d = new Date(alert.notification.at);
+    const hhmm = Number.isNaN(d.getTime())
+      ? '--:--'
+      : new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Asia/Kolkata',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+        })
+          .format(d)
+          .replace(/^24:/, '00:');
+    return { text: `Notified via ${channelName} at ${hhmm}`, delivered: true };
+  }
+  if (alert.notification?.status === 'failed' || alert.severity === 'urgent') {
+    return { text: 'Not delivered', delivered: false };
+  }
+  return null;
 }
 
 export function AlertsQueueView({
@@ -31,6 +80,22 @@ export function AlertsQueueView({
   const [success, setSuccess] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [highlightedAlertId, setHighlightedAlertId] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      const alertParam = new URLSearchParams(window.location.search).get('alert');
+      if (alertParam) {
+        setHighlightedAlertId(alertParam);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const fetchAlerts = useCallback(async () => {
     try {
@@ -42,6 +107,7 @@ export function AlertsQueueView({
         return;
       }
       setError(null);
+      setNowMs(Date.now());
       setAlerts((json.items ?? []) as AlertRow[]);
     } catch {
       setError('Network error loading alerts');
@@ -66,7 +132,11 @@ export function AlertsQueueView({
     void fetchAlerts().then(markUpdated);
   }
 
-  const { lastUpdatedLabel, markUpdated } = useLivePolling(fetchAlerts, 15000);
+  const { lastUpdatedLabel, intervalSeconds, markUpdated } = useLivePolling(fetchAlerts);
+
+  const urgentBannerAlert = alerts.find(
+    (a) => a.severity === 'urgent' && (a.status === 'open' || a.status === 'escalated')
+  );
 
   async function updateAlert(alertId: string, status: 'acknowledged' | 'resolved') {
     setBusyId(alertId);
@@ -107,10 +177,10 @@ export function AlertsQueueView({
             <span>Clinical Alerts</span>
           </h1>
           <p className="text-sm text-muted">
-            Urgent readings and symptoms appear immediately. Unacknowledged urgent alerts escalate after 15 minutes.
+            Urgent readings and symptoms updates every {intervalSeconds} seconds (shown within {intervalSeconds} seconds). Unacknowledged urgent alerts target escalation after {DEFAULT_ALERT_ESCALATION_MINUTES} min.
             {lastUpdatedLabel && (
               <span className="ml-2 font-mono text-xs text-primary-dark tabular-nums">
-                · Last updated: {lastUpdatedLabel}
+                · Updated {lastUpdatedLabel}
               </span>
             )}
           </p>
@@ -144,6 +214,40 @@ export function AlertsQueueView({
         </div>
       )}
 
+      {urgentBannerAlert && (
+        <div
+          role="alert"
+          className="w-full rounded-lg border-2 border-status-urgent bg-status-urgent-bg p-4 text-status-urgent"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <p className="text-xs font-bold uppercase tracking-wide">
+                Urgent Alert · Raised {formatElapsedSince(urgentBannerAlert.createdAt, nowMs)}
+              </p>
+              <p className="text-base font-semibold text-ink">
+                {urgentBannerAlert.patientName} — {urgentBannerAlert.reason}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={busyId === urgentBannerAlert.id}
+                onClick={() => updateAlert(urgentBannerAlert.id, 'acknowledged')}
+                className="min-h-11 rounded-md bg-status-urgent px-5 text-sm font-semibold text-white disabled:opacity-60"
+              >
+                Acknowledge
+              </button>
+              <Link
+                href={`${patientBaseHref}/${urgentBannerAlert.patientId}`}
+                className="inline-flex min-h-11 items-center justify-center rounded-md border border-status-urgent/40 bg-surface px-4 text-sm font-medium text-ink"
+              >
+                Open Patient Record
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <div className="rounded-lg border border-border bg-surface p-6 text-base text-muted">
           Loading alerts...
@@ -154,8 +258,16 @@ export function AlertsQueueView({
         </div>
       ) : (
         <AnimatedList className="space-y-4">
-          {alerts.map((a) => (
-          <div key={a.id} className="rounded-lg border border-border bg-surface p-5 space-y-3">
+          {alerts.map((a) => {
+            const delivery = formatDeliveryLabel(a);
+            const isHighlighted = highlightedAlertId === a.id;
+            return (
+          <div
+            key={a.id}
+            className={`rounded-lg border bg-surface p-5 space-y-3 ${
+              isHighlighted ? 'border-status-urgent ring-2 ring-status-urgent/30' : 'border-border'
+            }`}
+          >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h2 className="text-lg font-medium text-ink">{a.patientName}</h2>
@@ -164,6 +276,15 @@ export function AlertsQueueView({
                   Raised: {new Date(a.createdAt).toLocaleString()}
                   {a.escalatedAt ? ` · Escalated: ${new Date(a.escalatedAt).toLocaleString()}` : ''}
                 </p>
+                {delivery && (
+                  <p
+                    className={`mt-1 text-xs font-medium ${
+                      delivery.delivered ? 'text-status-ok' : 'text-status-urgent'
+                    }`}
+                  >
+                    {delivery.text}
+                  </p>
+                )}
               </div>
               <div className="flex flex-wrap gap-2">
                 <StatusBadge
@@ -228,7 +349,8 @@ export function AlertsQueueView({
               )}
             </div>
           </div>
-        ))}
+            );
+          })}
         </AnimatedList>
       )}
     </div>

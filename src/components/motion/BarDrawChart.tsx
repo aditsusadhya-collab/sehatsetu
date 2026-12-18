@@ -34,7 +34,7 @@ export function BarDrawChart({
       </div>
 
       <div className="flex items-center justify-between pt-1">
-        <span className="text-muted">30d Predicted Need</span>
+        <span className="text-muted">30d Demand Estimate</span>
         <span className="font-mono font-medium tabular-nums text-primary-dark">{predictedNeed} units</span>
       </div>
       <div className="h-2 w-full overflow-hidden rounded-full bg-border">

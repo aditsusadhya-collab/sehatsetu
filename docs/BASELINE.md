@@ -1,4 +1,4 @@
-# Sehaj Sev — Phase 0 Baseline Report
+# Sehat Safe (`sehatsetu` package) — Phase 0 Baseline Report
 
 Recorded: 2026-12-09 (branch `chore/full-audit`)
 

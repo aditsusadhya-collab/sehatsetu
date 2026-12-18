@@ -4,6 +4,7 @@ dotenv.config();
 import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '../src/types/database';
+import { DEMO_KEY_CONDITIONS, DEMO_VILLAGE_SECTORS } from '../src/lib/demo-catalog';
 
 function requireEnv(name: string): string {
   const val = process.env[name];
@@ -55,14 +56,11 @@ async function seed() {
   });
 
   // 1. Six fictional demo village sectors (neutral region, no real state/satellite dependency)
-  const villageSeeds = [
-    { name: 'Sector 1 — Kishanpur', district: 'Cluster North', state: 'Demo Region' },
-    { name: 'Sector 2 — Nandgaon', district: 'Cluster North', state: 'Demo Region' },
-    { name: 'Sector 3 — Suryapur', district: 'Cluster Central', state: 'Demo Region' },
-    { name: 'Sector 4 — Chandanpur', district: 'Cluster East', state: 'Demo Region' },
-    { name: 'Sector 5 — Devgram', district: 'Cluster South', state: 'Demo Region' },
-    { name: 'Sector 6 — Rampur', district: 'Cluster West', state: 'Demo Region' },
-  ];
+  const villageSeeds = DEMO_VILLAGE_SECTORS.map(({ name, district, state }) => ({
+    name,
+    district,
+    state,
+  }));
 
   const villageIds: string[] = [];
   for (const v of villageSeeds) {
@@ -98,24 +96,34 @@ async function seed() {
   void secondaryVillageId;
 
   // 2. Medicines catalog: 5 common rural India conditions, 2-3 generic options each + Jan Aushadhi vs market INR prices
-  const medicines = [
+  const [cDiabetes, cHypertension, cFever, cDiarrhoea, cInfection] = DEMO_KEY_CONDITIONS;
+  const medicines: Array<{
+    generic_name: string;
+    strength: string;
+    form: string;
+    condition_tag: string;
+    unit_price_inr: number;
+    market_price_inr: number;
+    is_jan_aushadhi: boolean;
+  }> = [
     // Type 2 Diabetes
-    { generic_name: 'Metformin', strength: '500 mg', form: 'tablet', condition_tag: 'Type 2 Diabetes', unit_price_inr: 0.75, market_price_inr: 3.20, is_jan_aushadhi: true },
-    { generic_name: 'Glimepiride', strength: '1 mg', form: 'tablet', condition_tag: 'Type 2 Diabetes', unit_price_inr: 0.90, market_price_inr: 4.80, is_jan_aushadhi: true },
-    { generic_name: 'Metformin SR', strength: '1000 mg', form: 'tablet', condition_tag: 'Type 2 Diabetes', unit_price_inr: 1.40, market_price_inr: 6.00, is_jan_aushadhi: true },
+    { generic_name: 'Metformin', strength: '500 mg', form: 'tablet', condition_tag: cDiabetes, unit_price_inr: 0.75, market_price_inr: 3.20, is_jan_aushadhi: true },
+    { generic_name: 'Glimepiride', strength: '1 mg', form: 'tablet', condition_tag: cDiabetes, unit_price_inr: 0.90, market_price_inr: 4.80, is_jan_aushadhi: true },
+    { generic_name: 'Metformin SR', strength: '1000 mg', form: 'tablet', condition_tag: cDiabetes, unit_price_inr: 1.40, market_price_inr: 6.00, is_jan_aushadhi: true },
     // Hypertension
-    { generic_name: 'Amlodipine', strength: '5 mg', form: 'tablet', condition_tag: 'Hypertension', unit_price_inr: 0.55, market_price_inr: 3.50, is_jan_aushadhi: true },
-    { generic_name: 'Telmisartan', strength: '40 mg', form: 'tablet', condition_tag: 'Hypertension', unit_price_inr: 1.30, market_price_inr: 8.50, is_jan_aushadhi: true },
-    { generic_name: 'Losartan', strength: '50 mg', form: 'tablet', condition_tag: 'Hypertension', unit_price_inr: 1.10, market_price_inr: 6.80, is_jan_aushadhi: true },
+    { generic_name: 'Amlodipine', strength: '5 mg', form: 'tablet', condition_tag: cHypertension, unit_price_inr: 0.55, market_price_inr: 3.50, is_jan_aushadhi: true },
+    { generic_name: 'Telmisartan', strength: '40 mg', form: 'tablet', condition_tag: cHypertension, unit_price_inr: 1.30, market_price_inr: 8.50, is_jan_aushadhi: true },
+    { generic_name: 'Losartan', strength: '50 mg', form: 'tablet', condition_tag: cHypertension, unit_price_inr: 1.10, market_price_inr: 6.80, is_jan_aushadhi: true },
     // Acute Fever / Pain
-    { generic_name: 'Paracetamol', strength: '500 mg', form: 'tablet', condition_tag: 'Fever / Pain', unit_price_inr: 0.45, market_price_inr: 2.00, is_jan_aushadhi: true },
-    { generic_name: 'Ibuprofen', strength: '400 mg', form: 'tablet', condition_tag: 'Fever / Pain', unit_price_inr: 0.70, market_price_inr: 3.10, is_jan_aushadhi: true },
+    { generic_name: 'Paracetamol', strength: '500 mg', form: 'tablet', condition_tag: cFever, unit_price_inr: 0.45, market_price_inr: 2.00, is_jan_aushadhi: true },
+    { generic_name: 'Ibuprofen', strength: '400 mg', form: 'tablet', condition_tag: cFever, unit_price_inr: 0.70, market_price_inr: 3.10, is_jan_aushadhi: true },
     // Diarrhoea / Dehydration
-    { generic_name: 'Oral Rehydration Salts', strength: '20.5 g', form: 'sachet', condition_tag: 'Diarrhoea / Dehydration', unit_price_inr: 4.50, market_price_inr: 22.00, is_jan_aushadhi: true },
-    { generic_name: 'Zinc Sulfate', strength: '20 mg', form: 'tablet', condition_tag: 'Diarrhoea / Dehydration', unit_price_inr: 0.85, market_price_inr: 4.00, is_jan_aushadhi: true },
+    { generic_name: 'Oral Rehydration Salts', strength: '20.5 g', form: 'sachet', condition_tag: cDiarrhoea, unit_price_inr: 4.50, market_price_inr: 22.00, is_jan_aushadhi: true },
+    { generic_name: 'Zinc Sulfate', strength: '20 mg', form: 'tablet', condition_tag: cDiarrhoea, unit_price_inr: 0.85, market_price_inr: 4.00, is_jan_aushadhi: true },
     // Bacterial Infection
-    { generic_name: 'Amoxicillin', strength: '500 mg', form: 'capsule', condition_tag: 'Bacterial Infection', unit_price_inr: 2.10, market_price_inr: 9.50, is_jan_aushadhi: true },
-    { generic_name: 'Azithromycin', strength: '500 mg', form: 'tablet', condition_tag: 'Bacterial Infection', unit_price_inr: 6.50, market_price_inr: 24.00, is_jan_aushadhi: true },
+    { generic_name: 'Amoxicillin', strength: '500 mg', form: 'capsule', condition_tag: cInfection, unit_price_inr: 2.10, market_price_inr: 9.50, is_jan_aushadhi: true },
+    { generic_name: 'Azithromycin', strength: '500 mg', form: 'tablet', condition_tag: cInfection, unit_price_inr: 6.50, market_price_inr: 24.00, is_jan_aushadhi: true },
+    { generic_name: 'Co-trimoxazole', strength: '160/800 mg', form: 'tablet', condition_tag: cInfection, unit_price_inr: 1.25, market_price_inr: 4.50, is_jan_aushadhi: true },
   ];
 
   for (const med of medicines) {
@@ -372,11 +380,11 @@ async function seed() {
     }
   }
 
-  // 5. Global deterministic thresholds (Section 7 defaults only)
+  // 5. Global deterministic thresholds (demo default, pending clinician review)
   const defaultThresholds = [
-    { type: 'bp_systolic' as const, urgent_high: 180, urgent_low: null, watch_high: null, watch_low: null },
-    { type: 'bp_diastolic' as const, urgent_high: 120, urgent_low: null, watch_high: null, watch_low: null },
-    { type: 'blood_glucose' as const, urgent_high: 300, urgent_low: 70, watch_high: null, watch_low: null },
+    { type: 'bp_systolic' as const, urgent_high: 180, urgent_low: null, watch_high: 140, watch_low: 90 },
+    { type: 'bp_diastolic' as const, urgent_high: 120, urgent_low: null, watch_high: 90, watch_low: null },
+    { type: 'blood_glucose' as const, urgent_high: 300, urgent_low: 70, watch_high: 200, watch_low: null },
   ];
 
   for (const th of defaultThresholds) {
@@ -402,7 +410,7 @@ async function seed() {
     }
   }
 
-  console.info('SehatSetu fictional seed complete.');
+  console.info('Sehat Safe fictional seed complete.');
   if (!process.env.SEED_DEFAULT_PASSWORD) {
     console.info(`Generated seed password (change after first login): ${seedPassword}`);
   }

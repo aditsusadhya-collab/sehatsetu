@@ -1,6 +1,12 @@
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { extractDocumentWithVision, summarizeCheckinAnswers } from '@/lib/ai';
+import {
+  getAlertEscalationMinutes,
+  MAX_ALERT_ESCALATION_MINUTES,
+  MIN_ALERT_ESCALATION_MINUTES,
+} from '@/lib/clinical/alerts';
 import { detectMimeFromBytes } from '@/lib/files';
+import { deliverAlertNotification, type AlertNotifyEvent } from '@/lib/notify';
 import { hasActiveConsent } from '@/lib/patient-access';
 import { refreshPharmacyForecasts } from '@/lib/pharmacy/service';
 import type { Json } from '@/types/database';
@@ -15,9 +21,12 @@ export interface OutboxRunSummary {
   orphansCleaned: number;
 }
 
-export async function processOutboxBatch(limit = 10): Promise<OutboxRunSummary> {
+export async function processOutboxBatch(
+  limit = 10,
+  options?: { now?: Date }
+): Promise<OutboxRunSummary> {
   const admin = createAdminSupabaseClient();
-  const nowIso = new Date().toISOString();
+  const nowIso = (options?.now ?? new Date()).toISOString();
 
   const { data: jobs } = await admin
     .schema('ops')
@@ -48,6 +57,10 @@ export async function processOutboxBatch(limit = 10): Promise<OutboxRunSummary> 
     try {
       if (job.event_type === 'ocr.extract') {
         await handleOcrExtractJob(job.payload as { document_id?: string; patient_id?: string });
+      } else if (job.event_type === 'alert.notify') {
+        await handleAlertNotifyJob(
+          job.payload as { alert_id?: string; event?: AlertNotifyEvent }
+        );
       } else if (job.event_type === 'alert.escalate') {
         await handleAlertEscalateJob(job.payload as { alert_id?: string });
       } else if (job.event_type === 'checkin.summarize') {
@@ -72,7 +85,12 @@ export async function processOutboxBatch(limit = 10): Promise<OutboxRunSummary> 
       summary.succeeded += 1;
     } catch (err) {
       const nextAttempts = job.attempts + 1;
-      const isDead = nextAttempts >= MAX_OUTBOX_ATTEMPTS;
+      const isNonRetryable =
+        typeof err === 'object' &&
+        err !== null &&
+        'nonRetryable' in err &&
+        Boolean((err as { nonRetryable?: boolean }).nonRetryable);
+      const isDead = isNonRetryable || nextAttempts >= MAX_OUTBOX_ATTEMPTS;
       const backoffSeconds = Math.min(3600, Math.pow(2, nextAttempts) * 15);
       const nextRunAfter = new Date(Date.now() + backoffSeconds * 1000).toISOString();
       const errMessage = err instanceof Error ? err.message.slice(0, 300) : 'Outbox processing error';
@@ -172,10 +190,25 @@ async function handleOcrExtractJob(payload: {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const detectedMime = detectMimeFromBytes(bytes);
   if (!detectedMime) {
+    await admin
+      .schema('clinical')
+      .from('documents')
+      .update({ status: 'failed' })
+      .eq('id', doc.id);
     throw new Error('Unsupported or corrupted file signature');
   }
 
-  const extracted = await extractDocumentWithVision({ bytes, mime: detectedMime });
+  let extracted: Awaited<ReturnType<typeof extractDocumentWithVision>>;
+  try {
+    extracted = await extractDocumentWithVision({ bytes, mime: detectedMime });
+  } catch (err) {
+    await admin
+      .schema('clinical')
+      .from('documents')
+      .update({ status: 'failed' })
+      .eq('id', doc.id);
+    throw err;
+  }
 
   const { error: insertErr } = await admin
     .schema('clinical')
@@ -190,6 +223,11 @@ async function handleOcrExtractJob(payload: {
     });
 
   if (insertErr) {
+    await admin
+      .schema('clinical')
+      .from('documents')
+      .update({ status: 'failed' })
+      .eq('id', doc.id);
     throw new Error('Failed to store OCR extraction');
   }
 
@@ -200,16 +238,120 @@ async function handleOcrExtractJob(payload: {
     .eq('id', doc.id);
 }
 
+export async function scheduleAlertEscalationJob(
+  alertId: string,
+  patientId: string,
+  admin = createAdminSupabaseClient(),
+  options?: { nowMs?: number; delayMinutes?: number }
+): Promise<string> {
+  const delayMinutes = options?.delayMinutes ?? getAlertEscalationMinutes();
+  const safeMinutes = Math.min(
+    MAX_ALERT_ESCALATION_MINUTES,
+    Math.max(MIN_ALERT_ESCALATION_MINUTES, Math.round(delayMinutes))
+  );
+  const nowMs = options?.nowMs ?? Date.now();
+  const runAfterIso = new Date(nowMs + safeMinutes * 60 * 1000).toISOString();
+  const idempotencyKey = `alert.escalate:${alertId}`;
+  const table = admin.schema('ops').from('outbox') as unknown as {
+    upsert?: (
+      values: Record<string, unknown>,
+      options: { onConflict: string; ignoreDuplicates?: boolean }
+    ) => Promise<unknown>;
+    update?: (patch: Record<string, unknown>) => {
+      eq: (col: string, val: unknown) => {
+        eq: (col: string, val: unknown) => Promise<unknown>;
+      };
+    };
+  };
+
+  if (typeof table.upsert === 'function') {
+    await table.upsert(
+      {
+        event_type: 'alert.escalate',
+        payload: { alert_id: alertId, patient_id: patientId },
+        idempotency_key: idempotencyKey,
+        status: 'pending',
+        run_after: runAfterIso,
+      },
+      { onConflict: 'idempotency_key', ignoreDuplicates: true }
+    );
+  }
+  if (typeof table.update === 'function') {
+    await table
+      .update({ run_after: runAfterIso })
+      .eq('idempotency_key', idempotencyKey)
+      .eq('status', 'pending');
+  }
+
+  return runAfterIso;
+}
+
+export async function enqueueAlertNotifyJob(
+  alertId: string,
+  event: AlertNotifyEvent,
+  admin = createAdminSupabaseClient()
+): Promise<void> {
+  const idempotencyKey =
+    event === 'escalated' ? `alert.notify.escalated:${alertId}` : `alert.notify:${alertId}`;
+  const table = admin.schema('ops').from('outbox') as unknown as {
+    upsert?: (
+      values: Record<string, unknown>,
+      options: { onConflict: string; ignoreDuplicates: boolean }
+    ) => Promise<unknown>;
+  };
+
+  if (typeof table.upsert === 'function') {
+    await table.upsert(
+      {
+        event_type: 'alert.notify',
+        payload: { alert_id: alertId, event },
+        idempotency_key: idempotencyKey,
+        status: 'pending',
+        run_after: new Date().toISOString(),
+      },
+      { onConflict: 'idempotency_key', ignoreDuplicates: true }
+    );
+  }
+}
+
+async function handleAlertNotifyJob(payload: {
+  alert_id?: string;
+  event?: AlertNotifyEvent;
+}): Promise<void> {
+  if (!payload.alert_id) {
+    throw new Error('Missing alert_id in alert.notify payload');
+  }
+  const event: AlertNotifyEvent = payload.event === 'escalated' ? 'escalated' : 'created';
+  const admin = createAdminSupabaseClient();
+  const result = await deliverAlertNotification({
+    admin,
+    alertId: payload.alert_id,
+    event,
+  });
+
+  if (!result.delivered && result.retryable) {
+    throw new Error(result.error ?? `Notification delivery failed on ${result.channel}`);
+  }
+}
+
 async function handleAlertEscalateJob(payload: { alert_id?: string }): Promise<void> {
   if (!payload.alert_id) {
     throw new Error('Missing alert_id in alert.escalate payload');
   }
   const admin = createAdminSupabaseClient();
-  const { error } = await admin.schema('clinical').rpc('escalate_alert_if_open', {
+  const { data: escalated, error } = await admin.schema('clinical').rpc('escalate_alert_if_open', {
     p_alert_id: payload.alert_id,
   });
   if (error) {
     throw new Error('Failed to escalate open alert');
+  }
+  if (escalated) {
+    await enqueueAlertNotifyJob(payload.alert_id, 'escalated', admin).catch(() => undefined);
+    await deliverAlertNotification({
+      admin,
+      alertId: payload.alert_id,
+      event: 'escalated',
+    }).catch(() => undefined);
   }
 }
 

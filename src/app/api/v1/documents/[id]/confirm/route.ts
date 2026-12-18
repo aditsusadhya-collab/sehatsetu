@@ -114,14 +114,29 @@ export async function POST(
   }
 
   const confirmed = confirmedRows[0]!;
+  const { data: latestDoc } = await admin
+    .schema('clinical')
+    .from('documents')
+    .select('status')
+    .eq('id', doc.id)
+    .maybeSingle();
+
+  const ocrFailed = latestDoc?.status === 'failed';
   const responseBody = {
     documentId: confirmed.document_id,
     patientId: confirmed.patient_id,
-    status: confirmed.status,
+    status: latestDoc?.status ?? confirmed.status,
     mime: detectedMime,
     sizeBytes: bytes.byteLength,
     sha256: digest,
     ocrEnqueued: aiOcrConsented,
+    ocrFailed,
+    ...(ocrFailed
+      ? {
+          ocrMessage:
+            'Extraction failed for this file or provider. Upload a photo, or try again with a different file.',
+        }
+      : {}),
   };
 
   await storeIdempotency(idempotencyKey, routeKey, auth.actor.userId, 200, responseBody);

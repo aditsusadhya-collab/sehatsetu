@@ -1,7 +1,14 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { detectMimeFromBytes, sha256Hex } from '@/lib/files';
 import { generateRevocableQrToken, hashQrToken } from '@/lib/qr';
-import { extractDocumentWithVision } from '@/lib/ai';
+import {
+  extractDocumentWithVision,
+  getProviderCapabilities,
+  MalformedModelOutputError,
+  UnsupportedProviderFileError,
+} from '@/lib/ai';
 
 // Stateful in-memory store for end-to-end Phase 2 gate verification
 const state = {
@@ -192,9 +199,10 @@ vi.mock('@/lib/supabase/admin', () => ({
           lte: () => builder,
           order: () => builder,
           limit: () => builder,
-          then: (resolve: (res: { data: unknown; error: null }) => void) => {
-            const data = getTableRows(schemaName, table);
-            resolve({ data: applyFilters(data), error: null });
+          range: () => builder,
+          then: (resolve: (res: { data: unknown; count: number; error: null }) => void) => {
+            const filtered = applyFilters(getTableRows(schemaName, table));
+            resolve({ data: filtered, count: filtered.length, error: null });
           },
           maybeSingle: async () => {
             const rows = applyFilters(getTableRows(schemaName, table));
@@ -255,8 +263,11 @@ function getTableRows(schema: string, table: string): Array<Record<string, unkno
 
 import { POST as createUploadUrl } from '@/app/api/v1/documents/upload-url/route';
 import { POST as confirmUpload } from '@/app/api/v1/documents/[id]/confirm/route';
+import { GET as getPendingExtractions } from '@/app/api/v1/extractions/pending/route';
 import { PATCH as reviewExtraction } from '@/app/api/v1/extractions/[id]/review/route';
 import { GET as getTimeline } from '@/app/api/v1/patients/[id]/timeline/route';
+import { POST as issuePatientQr } from '@/app/api/v1/patients/[id]/qr/route';
+import { POST as resolveQr } from '@/app/api/v1/qr/resolve/route';
 import { processOutboxBatch } from '@/lib/outbox';
 
 describe('QR token & file signature security', () => {
@@ -343,6 +354,110 @@ describe('AI OCR adapter validation', () => {
     await expect(
       extractDocumentWithVision({ bytes: validPng, mime: 'image/png', fetchImpl: invalidFetch })
     ).rejects.toThrow();
+  });
+
+  it('exposes supportsPdf capabilities and refuses OpenAI + PDF explicitly without calling fetch', async () => {
+    expect(getProviderCapabilities('gemini')).toEqual({ provider: 'gemini', supportsPdf: true });
+    expect(getProviderCapabilities('openai')).toEqual({ provider: 'openai', supportsPdf: false });
+
+    const pdfFixture = new Uint8Array(
+      fs.readFileSync(path.resolve(process.cwd(), 'tests/fixtures/fictional-rx.pdf'))
+    );
+    expect(detectMimeFromBytes(pdfFixture)).toBe('application/pdf');
+
+    const spyFetch = vi.fn() as unknown as typeof fetch;
+    process.env.LLM_PROVIDER = 'openai';
+    process.env.LLM_MODEL = 'gpt-4o-mini';
+
+    await expect(
+      extractDocumentWithVision({ bytes: pdfFixture, mime: 'application/pdf', fetchImpl: spyFetch })
+    ).rejects.toThrow(UnsupportedProviderFileError);
+    await expect(
+      extractDocumentWithVision({ bytes: pdfFixture, mime: 'application/pdf', fetchImpl: spyFetch })
+    ).rejects.toThrow(/Unsupported file for this provider/i);
+    expect(spyFetch).not.toHaveBeenCalled();
+  });
+
+  it('sends inlineData PDF part for Gemini + PDF using the fictional PDF fixture', async () => {
+    const pdfFixture = new Uint8Array(
+      fs.readFileSync(path.resolve(process.cwd(), 'tests/fixtures/fictional-rx.pdf'))
+    );
+    process.env.LLM_PROVIDER = 'gemini';
+    process.env.LLM_MODEL = 'gemini-2.0-flash';
+    process.env.LLM_API_KEY = 'test-gemini-key';
+
+    let capturedBody: Record<string, unknown> | null = null;
+    const geminiFetch = vi.fn(async (_url: string, init?: RequestInit) => {
+      capturedBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      rawText: 'Dx: Hypertension, Type 2 Diabetes. Tab Amlodipine 5mg OD, Metformin 500mg BD. Allergy: Penicillin',
+                      overallConfidence: 0.9,
+                      unreadableSections: [],
+                      medicines: [
+                        { name: 'Amlodipine', dose: '5mg', frequency: 'OD', duration: null, confidence: 0.9 },
+                      ],
+                      doses: ['5mg OD'],
+                      diagnoses: [{ name: 'Hypertension', code: 'I10', confidence: 0.9 }],
+                      allergies: [{ substance: 'Penicillin', severity: 'severe', confidence: 0.9 }],
+                      readings: [],
+                      dates: [],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 }
+      );
+    }) as unknown as typeof fetch;
+
+    const extracted = await extractDocumentWithVision({
+      bytes: pdfFixture,
+      mime: 'application/pdf',
+      fetchImpl: geminiFetch,
+    });
+
+    expect(extracted.medicines[0]?.name).toBe('Amlodipine');
+    expect(extracted.allergies[0]?.substance).toBe('Penicillin');
+    const contents = (capturedBody as { contents?: Array<{ parts?: Array<Record<string, unknown>> }> } | null)
+      ?.contents;
+    const inlinePart = contents?.[0]?.parts?.find((p) => 'inlineData' in p) as
+      | { inlineData?: { mimeType?: string; data?: string } }
+      | undefined;
+    expect(inlinePart?.inlineData?.mimeType).toBe('application/pdf');
+    expect(inlinePart?.inlineData?.data).toBe(Buffer.from(pdfFixture).toString('base64'));
+  });
+
+  it('rejects non-JSON / array / malformed model output cleanly', async () => {
+    const validPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 1]);
+    process.env.LLM_PROVIDER = 'openai';
+    process.env.LLM_MODEL = 'gpt-4o-mini';
+
+    const proseFetch = vi.fn(async () =>
+      new Response(JSON.stringify({ choices: [{ message: { content: 'not valid json' } }] }), {
+        status: 200,
+      })
+    ) as unknown as typeof fetch;
+
+    await expect(
+      extractDocumentWithVision({ bytes: validPng, mime: 'image/png', fetchImpl: proseFetch })
+    ).rejects.toThrow(MalformedModelOutputError);
+
+    const arrayFetch = vi.fn(async () =>
+      new Response(JSON.stringify({ choices: [{ message: { content: '[]' } }] }), { status: 200 })
+    ) as unknown as typeof fetch;
+
+    await expect(
+      extractDocumentWithVision({ bytes: validPng, mime: 'image/png', fetchImpl: arrayFetch })
+    ).rejects.toThrow(MalformedModelOutputError);
   });
 });
 
@@ -533,5 +648,185 @@ describe('Phase 2 Gate: photo upload -> OCR -> review -> verified timeline entry
       { params: Promise.resolve({ id: state.patient.id }) }
     );
     expect(crossVillageRes.status).toBe(403);
+  });
+
+  it('marks OpenAI + PDF upload as failed without creating any unverified extraction fields', async () => {
+    const pdfFixture = new Uint8Array(
+      fs.readFileSync(path.resolve(process.cwd(), 'tests/fixtures/fictional-rx.pdf'))
+    );
+    const initRes = await createUploadUrl(
+      new Request('http://localhost:3000/api/v1/documents/upload-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          patientId: state.patient.id,
+          fileName: 'rx.pdf',
+          declaredMime: 'application/pdf',
+          sizeBytes: pdfFixture.byteLength,
+        }),
+      })
+    );
+    expect(initRes.status).toBe(201);
+    const initJson = await initRes.json();
+    state.storageObjects.set(initJson.storagePath, pdfFixture);
+
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key';
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-key';
+    process.env.LLM_PROVIDER = 'openai';
+    process.env.LLM_MODEL = 'gpt-4o-mini';
+    process.env.LLM_API_KEY = 'test-key';
+
+    const spyFetch = vi.fn() as unknown as typeof fetch;
+    vi.stubGlobal('fetch', spyFetch);
+    const confirmRes = await confirmUpload(
+      new Request(`http://localhost:3000/api/v1/documents/${initJson.documentId}/confirm`, {
+        method: 'POST',
+      }),
+      { params: Promise.resolve({ id: initJson.documentId }) }
+    );
+    vi.unstubAllGlobals();
+
+    expect(confirmRes.status).toBe(200);
+    const confirmJson = await confirmRes.json();
+    expect(confirmJson.ocrFailed).toBe(true);
+    expect(state.documents[0]?.status).toBe('failed');
+    expect(state.extractions).toHaveLength(0);
+    expect(state.outbox[0]?.status).toBe('dead_letter');
+    expect(String(state.outbox[0]?.last_error ?? '')).toMatch(/Unsupported file for this provider/i);
+    expect(spyFetch).not.toHaveBeenCalled();
+
+    // Health worker review queue exposes failed document guidance
+    state.actor = {
+      authId: 'auth-hw-1',
+      userId: 'user-hw-1',
+      role: 'health_worker',
+      status: 'active',
+      fullName: 'Sunita Devi',
+      language: 'hi',
+      villageIds: ['11111111-1111-4111-8111-111111111111'],
+      staffVerifiedAt: '2026-12-01T00:00:00Z',
+      aal: 'aal2',
+    };
+    const pendingRes = await getPendingExtractions(
+      new Request('http://localhost:3000/api/v1/extractions/pending?limit=25')
+    );
+    expect(pendingRes.status).toBe(200);
+    const pendingJson = await pendingRes.json();
+    expect(pendingJson.items).toHaveLength(0);
+    expect(pendingJson.failedDocuments).toHaveLength(1);
+    expect(pendingJson.failedDocuments[0]?.failureReason).toMatch(/Unsupported file for this provider/i);
+  });
+
+  it('saves zero extraction fields when model returns malformed JSON during outbox OCR', async () => {
+    const validPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+    const initRes = await createUploadUrl(
+      new Request('http://localhost:3000/api/v1/documents/upload-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          patientId: state.patient.id,
+          fileName: 'bad-ocr.png',
+          declaredMime: 'image/png',
+          sizeBytes: validPng.byteLength,
+        }),
+      })
+    );
+    const initJson = await initRes.json();
+    state.storageObjects.set(initJson.storagePath, validPng);
+
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-key';
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-key';
+    process.env.LLM_PROVIDER = 'openai';
+    process.env.LLM_MODEL = 'gpt-4o-mini';
+    process.env.LLM_API_KEY = 'test-key';
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ choices: [{ message: { content: 'garbled {not json' } }] }), {
+          status: 200,
+        })
+      )
+    );
+    const confirmRes = await confirmUpload(
+      new Request(`http://localhost:3000/api/v1/documents/${initJson.documentId}/confirm`, {
+        method: 'POST',
+      }),
+      { params: Promise.resolve({ id: initJson.documentId }) }
+    );
+    vi.unstubAllGlobals();
+
+    expect(confirmRes.status).toBe(200);
+    const confirmJson = await confirmRes.json();
+    expect(confirmJson.ocrFailed).toBe(true);
+    expect(state.documents[0]?.status).toBe('failed');
+    expect(state.extractions).toHaveLength(0);
+  });
+
+  it('revoking/rotating QR invalidates the old token and writes audit rows on every resolve (T13)', async () => {
+    state.patient.qr_token_hash = null;
+    state.auditLog = [];
+    state.actor.role = 'patient';
+    state.actor.userId = 'user-pat-1';
+
+    const issueRes1 = await issuePatientQr(
+      new Request(`http://localhost:3000/api/v1/patients/${state.patient.id}/qr`, {
+        method: 'POST',
+      }),
+      { params: Promise.resolve({ id: state.patient.id }) }
+    );
+    expect(issueRes1.status).toBe(200);
+    const { token: firstToken } = (await issueRes1.json()) as { token: string };
+
+    // Doctor resolves first token
+    state.actor.role = 'doctor';
+    state.actor.userId = 'user-doc-1';
+    const resolveOk = await resolveQr(
+      new Request('http://localhost:3000/api/v1/qr/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: firstToken }),
+      })
+    );
+    expect(resolveOk.status).toBe(200);
+    expect(state.auditLog.some((a) => a.action === 'patient.qr_resolved')).toBe(true);
+
+    // Patient revokes / makes a new QR
+    state.actor.role = 'patient';
+    state.actor.userId = 'user-pat-1';
+    const issueRes2 = await issuePatientQr(
+      new Request(`http://localhost:3000/api/v1/patients/${state.patient.id}/qr`, {
+        method: 'POST',
+      }),
+      { params: Promise.resolve({ id: state.patient.id }) }
+    );
+    expect(issueRes2.status).toBe(200);
+    const { token: secondToken } = (await issueRes2.json()) as { token: string };
+    expect(secondToken).not.toBe(firstToken);
+
+    // Old token fails and still records an audit log entry
+    state.actor.role = 'doctor';
+    state.actor.userId = 'user-doc-1';
+    const resolveRevoked = await resolveQr(
+      new Request('http://localhost:3000/api/v1/qr/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: firstToken }),
+      })
+    );
+    expect(resolveRevoked.status).toBe(404);
+    expect(state.auditLog.some((a) => a.action === 'patient.qr_resolve_rejected')).toBe(true);
+
+    // New token resolves cleanly
+    const resolveNew = await resolveQr(
+      new Request('http://localhost:3000/api/v1/qr/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: secondToken }),
+      })
+    );
+    expect(resolveNew.status).toBe(200);
   });
 });

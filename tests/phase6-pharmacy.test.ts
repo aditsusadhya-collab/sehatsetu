@@ -1,8 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   computeMedicineForecast,
+  DEFAULT_DEMAND_BUFFER_PCT,
+  DEFAULT_DEMAND_HORIZON_DAYS,
   rankAffordableAlternatives,
 } from '@/lib/pharmacy/forecast';
+import { getCopy } from '@/lib/i18n';
 
 const VILLAGE_ID = '11111111-1111-4111-8111-111111111111';
 const PHARMACY_ID = '55551111-1111-4111-8111-111111111111';
@@ -209,6 +212,40 @@ describe('Pharmacy forecast math & affordable alternatives', () => {
 
     expect(options[0]?.genericName).toBe('Metformin');
     expect(options[0]?.savingsPerUnitInr).toBe(2.45);
+  });
+
+  it('exposes honest demand-estimate i18n copy in EN and HI with buffer tied to server constant', () => {
+    const enCopy = getCopy('en').pharmacy.demandEstimate;
+    const hiCopy = getCopy('hi').pharmacy.demandEstimate;
+
+    expect(enCopy.navLabel).toBe('Demand estimate');
+    expect(enCopy.subtitle.toLowerCase()).toContain('prescription-driven demand estimate');
+    expect(enCopy.expiringUnusedLabel).toBe('Units that would expire unused');
+    expect(hiCopy.navLabel).toBe('मांग अनुमान');
+    expect(hiCopy.expiringUnusedLabel).toBe('बिना उपयोग समाप्त होने वाली इकाइयाँ');
+
+    const bufferPercent = Math.round(DEFAULT_DEMAND_BUFFER_PCT * 100);
+    const renderedFormulaEn = enCopy.formulaNote.replace('{buffer}', String(bufferPercent));
+    expect(renderedFormulaEn).toBe(
+      `Active prescription units + average walk-in use, plus a ${bufferPercent}% buffer. Stock that will expire before it can be used is not counted.`
+    );
+    expect(hiCopy.formulaNote.replace('{buffer}', String(bufferPercent))).toContain(`${bufferPercent}%`);
+
+    for (const value of [...Object.values(enCopy), ...Object.values(hiCopy)]) {
+      expect(value.toLowerCase()).not.toContain('forecast');
+      expect(value.toLowerCase()).not.toContain('predict');
+      expect(value.toLowerCase()).not.toContain('machine learning');
+      expect(value.toLowerCase()).not.toContain('ai-powered');
+    }
+
+    const defaultCalc = computeMedicineForecast({
+      activeRxUnits: 10,
+      avgNonRxUnits: 0,
+      batches: [],
+      todayIso: '2026-12-09',
+    });
+    expect(defaultCalc.bufferPct).toBe(DEFAULT_DEMAND_BUFFER_PCT);
+    expect(defaultCalc.horizonDays).toBe(DEFAULT_DEMAND_HORIZON_DAYS);
   });
 });
 

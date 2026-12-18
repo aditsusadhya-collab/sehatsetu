@@ -1,10 +1,14 @@
 'use client';
 
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { useMotionSettings } from '@/components/motion/MotionProvider';
 
 const LazyCountUp = lazy(() => import('@/components/motion/CountUp'));
 const LazyScrollVelocity = lazy(() => import('@/components/motion/ScrollVelocity'));
+
+export function getStatStartValue(target: number): number {
+  return Math.max(1, Math.floor(target * 0.9));
+}
 
 export function MotionHeroHeading({ text, className }: { text: string; className?: string }) {
   return <h1 className={className}>{text}</h1>;
@@ -20,21 +24,39 @@ export function MotionStatNumber({
   className?: string;
 }) {
   const { disableMotion } = useMotionSettings();
-  const fallback = (
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) setHydrated(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const staticValue = (
     <span>
       {value}
       {suffix}
     </span>
   );
 
-  if (disableMotion) {
-    return <span className={className}>{fallback}</span>;
+  if (!hydrated || disableMotion) {
+    return <span className={className}>{staticValue}</span>;
   }
 
   return (
     <span className={className}>
-      <Suspense fallback={fallback}>
-        <LazyCountUp to={value} from={0} duration={0.4} suffix={suffix} trigger="view" />
+      <Suspense fallback={staticValue}>
+        <LazyCountUp
+          to={value}
+          from={getStatStartValue(value)}
+          duration={0.35}
+          suffix={suffix}
+          trigger="load"
+        />
       </Suspense>
     </span>
   );
@@ -42,6 +64,17 @@ export function MotionStatNumber({
 
 export function NoticeTicker({ notices }: { notices: string[] }) {
   const { disableMotion } = useMotionSettings();
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) setHydrated(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   if (notices.length === 0) return null;
 
@@ -54,7 +87,7 @@ export function NoticeTicker({ notices }: { notices: string[] }) {
     </div>
   );
 
-  if (disableMotion) {
+  if (!hydrated || disableMotion) {
     return staticBar;
   }
 

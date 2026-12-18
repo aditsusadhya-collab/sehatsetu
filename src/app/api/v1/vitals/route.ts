@@ -5,11 +5,16 @@ import {
   storeIdempotency,
 } from '@/lib/auth';
 import {
-  DEFAULT_URGENT_THRESHOLDS,
+  buildEffectiveThresholdMap,
   evaluateVitalAlert,
-  type EffectiveThreshold,
+  type DbThresholdRow,
 } from '@/lib/clinical/alerts';
 import { paginationQuerySchema, recordVitalSchema } from '@/lib/contracts';
+import {
+  enqueueAlertNotifyJob,
+  processOutboxBatch,
+  scheduleAlertEscalationJob,
+} from '@/lib/outbox';
 import { resolveAuthorizedPatient } from '@/lib/patient-access';
 import { apiError, createRequestId, extractClientIp, verifySameOrigin } from '@/lib/security';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
@@ -141,27 +146,10 @@ export async function POST(request: Request) {
       .is('deleted_at', null),
   ]);
 
-  const thresholdMap = new Map<string, EffectiveThreshold>(
-    Object.entries(DEFAULT_URGENT_THRESHOLDS)
+  const thresholdMap = buildEffectiveThresholdMap(
+    (defaultThRes.data ?? []) as DbThresholdRow[],
+    (customThRes.data ?? []) as DbThresholdRow[]
   );
-  for (const row of defaultThRes.data ?? []) {
-    thresholdMap.set(row.type, {
-      type: row.type,
-      urgentLow: row.urgent_low,
-      urgentHigh: row.urgent_high,
-      watchLow: row.watch_low,
-      watchHigh: row.watch_high,
-    });
-  }
-  for (const row of customThRes.data ?? []) {
-    thresholdMap.set(row.type, {
-      type: row.type,
-      urgentLow: row.urgent_low,
-      urgentHigh: row.urgent_high,
-      watchLow: row.watch_low,
-      watchHigh: row.watch_high,
-    });
-  }
 
   const evaluation = evaluateVitalAlert(
     {
@@ -169,6 +157,7 @@ export async function POST(request: Request) {
       systolic: input.systolic ?? null,
       diastolic: input.diastolic ?? null,
       value: input.value ?? null,
+      unit: input.unit,
     },
     thresholdMap
   );
@@ -194,11 +183,19 @@ export async function POST(request: Request) {
   }
 
   const row = recorded[0]!;
+  if (row.alert_id && row.alert_severity === 'urgent') {
+    await scheduleAlertEscalationJob(row.alert_id, input.patientId, admin).catch(() => undefined);
+    await enqueueAlertNotifyJob(row.alert_id, 'created', admin).catch(() => undefined);
+    await processOutboxBatch(5).catch(() => undefined);
+  }
+
   const responseBody = {
     vitalId: row.vital_id,
     alertId: row.alert_id,
     severity: row.alert_severity,
     reason: row.alert_reason,
+    evaluated: evaluation.evaluated,
+    evaluationNote: evaluation.evaluationNote,
     callEmergency: evaluation.callEmergency,
     emergencyMessage: evaluation.callEmergency ? 'Call 108 / 112 now' : null,
   };

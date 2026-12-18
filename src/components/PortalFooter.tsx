@@ -20,8 +20,8 @@ export function PortalFooter({ lang = 'en' }: { lang?: Language }) {
             </p>
             <p className="text-xs text-primary-soft">
               {isHi
-                ? 'केवल डेमो डेटा — काल्पनिक ग्रामीण स्वास्थ्य रिकॉर्ड (WCAG 2.1 AA अनुकूल)'
-                : 'Demo data only — fictional village health records · WCAG 2.1 AA compliant'}
+                ? 'केवल डेमो डेटा — काल्पनिक ग्रामीण स्वास्थ्य रिकॉर्ड · सार्वजनिक पृष्ठ WCAG 2.1 AA पर जांचे गए'
+                : 'Demo data only — fictional village health records · Tested against WCAG 2.1 AA on public pages'}
             </p>
           </div>
         </div>
@@ -33,7 +33,9 @@ export function PortalFooter({ lang = 'en' }: { lang?: Language }) {
             {isHi ? 'पोर्टल सहायता' : 'Portal Access'}
           </Link>
           <span>
-            {isHi ? 'संपर्क: प्राथमिक स्वास्थ्य सहायता डेस्क 104' : 'Contact: Primary Health Desk 104'}
+            {isHi
+              ? 'संपर्क: प्राथमिक स्वास्थ्य सहायता डेस्क 104 (उदाहरण)'
+              : 'Contact: Primary Health Desk 104 (example)'}
           </span>
         </div>
       </div>

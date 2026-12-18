@@ -50,7 +50,7 @@ function DeliveriesContent() {
     };
   }, [fetchDeliveries]);
 
-  const { lastUpdatedLabel, markUpdated } = useLivePolling(fetchDeliveries, 20000);
+  const { lastUpdatedLabel, intervalSeconds, markUpdated } = useLivePolling(fetchDeliveries);
 
   async function loadDeliveries() {
     setLoading(true);
@@ -96,7 +96,7 @@ function DeliveriesContent() {
             Pack and dispatch village medicine deliveries. Patient clinical diagnoses remain hidden.
             {lastUpdatedLabel && (
               <span className="ml-2 font-mono text-xs text-primary-dark tabular-nums">
-                · Last updated: {lastUpdatedLabel}
+                · Updated {lastUpdatedLabel} (updates every {intervalSeconds}s)
               </span>
             )}
           </p>

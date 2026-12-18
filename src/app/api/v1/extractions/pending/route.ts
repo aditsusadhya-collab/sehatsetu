@@ -44,13 +44,19 @@ export async function GET(request: Request) {
   const { data: docs } = await admin
     .schema('clinical')
     .from('documents')
-    .select('id, patient_id, file_name, mime, storage_path, created_at')
+    .select('id, patient_id, file_name, mime, status, storage_path, created_at')
     .in('patient_id', patientIds)
     .is('deleted_at', null);
 
   const docIds = (docs ?? []).map((d) => d.id);
   if (docIds.length === 0) {
-    return NextResponse.json({ items: [], page: parsed.data.page, limit: parsed.data.limit, total: 0 });
+    return NextResponse.json({
+      items: [],
+      failedDocuments: [],
+      page: parsed.data.page,
+      limit: parsed.data.limit,
+      total: 0,
+    });
   }
 
   const docMap = new Map((docs ?? []).map((d) => [d.id, d]));
@@ -101,8 +107,51 @@ export async function GET(request: Request) {
     })
   );
 
+  const failedDocs = (docs ?? []).filter((d) => d.status === 'failed');
+  const outboxErrorByDocId = new Map<string, string>();
+  if (failedDocs.length > 0) {
+    const outboxKeys = failedDocs.map((d) => `ocr.extract:${d.id}`);
+    const { data: failedOutboxRows } = await admin
+      .schema('ops')
+      .from('outbox')
+      .select('idempotency_key, last_error')
+      .in('idempotency_key', outboxKeys);
+    for (const row of failedOutboxRows ?? []) {
+      if (row.idempotency_key && row.last_error) {
+        const docId = row.idempotency_key.replace(/^ocr\.extract:/, '');
+        outboxErrorByDocId.set(docId, row.last_error);
+      }
+    }
+  }
+
+  const failedDocuments = await Promise.all(
+    failedDocs.map(async (doc) => {
+      const patient = patientMap.get(doc.patient_id);
+      let signedViewUrl: string | null = null;
+      if (doc.storage_path) {
+        const { data: signed } = await admin.storage
+          .from('patient-records')
+          .createSignedUrl(doc.storage_path, 120);
+        signedViewUrl = signed?.signedUrl ?? null;
+      }
+      return {
+        documentId: doc.id,
+        patientId: doc.patient_id,
+        patientName: patient?.full_name ?? 'Unnamed Patient',
+        fileName: doc.file_name ?? 'record',
+        mime: doc.mime ?? 'application/octet-stream',
+        signedViewUrl,
+        failureReason:
+          outboxErrorByDocId.get(doc.id) ??
+          'Machine extraction failed. Upload a photo, or try again with a different file.',
+        createdAt: doc.created_at,
+      };
+    })
+  );
+
   return NextResponse.json({
     items,
+    failedDocuments,
     page,
     limit,
     total: count ?? 0,

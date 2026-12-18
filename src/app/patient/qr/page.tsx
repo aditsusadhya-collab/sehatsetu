@@ -4,8 +4,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { PortalShell } from '@/components/PortalShell';
 import { StatusBadge } from '@/components/StatusBadge';
+import { getPatientCopy, patientEn } from '@/lib/i18n';
+import type { Language } from '@/types/database';
 
-function PatientQrContent() {
+function PatientQrContent({ language }: { language: Language }) {
+  const t = getPatientCopy(language).qr;
   const [patientId, setPatientId] = useState<string | null>(null);
   const [hasQr, setHasQr] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
@@ -13,29 +16,31 @@ function PatientQrContent() {
   const [loading, setLoading] = useState(true);
   const [issuing, setIssuing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const fetchPatient = useCallback(async () => {
+    const errCopy = getPatientCopy(language).qr;
     try {
       const res = await fetch('/api/v1/patients?limit=1', { cache: 'no-store' });
       const json = await res.json();
       if (!res.ok) {
-        setError(json?.message ?? 'Unable to load patient record');
+        setError(json?.message ?? errCopy.unableToLoad);
         return;
       }
       const p = json.items?.[0];
       if (!p) {
-        setError('No patient profile found');
+        setError(errCopy.noProfile);
         return;
       }
       setError(null);
       setPatientId(p.id);
       setHasQr(Boolean(p.hasQr));
     } catch {
-      setError('Network error loading QR state');
+      setError(errCopy.networkErrorLoad);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [language]);
 
   useEffect(() => {
     let active = true;
@@ -49,13 +54,15 @@ function PatientQrContent() {
 
   async function issueOrRotateQr() {
     if (!patientId) return;
+    const wasIssued = hasQr;
     setIssuing(true);
     setError(null);
+    setNotice(null);
     try {
       const res = await fetch(`/api/v1/patients/${patientId}/qr`, { method: 'POST' });
       const json = await res.json();
       if (!res.ok) {
-        setError(json?.message ?? 'Unable to generate QR');
+        setError(json?.message ?? t.unableToGenerate);
         return;
       }
       const rawToken = json.token as string;
@@ -67,8 +74,11 @@ function PatientQrContent() {
       setToken(rawToken);
       setQrDataUrl(dataUrl);
       setHasQr(true);
+      if (wasIssued) {
+        setNotice(t.rotatedNotice);
+      }
     } catch {
-      setError('Unable to generate QR code');
+      setError(t.unableToGenerateImage);
     } finally {
       setIssuing(false);
     }
@@ -77,24 +87,30 @@ function PatientQrContent() {
   return (
     <div className="mx-auto max-w-lg rounded-lg border border-border bg-surface p-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold text-ink">My Health QR</h1>
-        <StatusBadge tone={hasQr ? 'ok' : 'warn'} label={hasQr ? 'Issued' : 'Not Issued'} />
+        <h1 className="text-xl font-semibold text-ink">{t.title}</h1>
+        <StatusBadge
+          tone={hasQr ? 'ok' : 'warn'}
+          label={hasQr ? t.issuedBadge : t.notIssuedBadge}
+        />
       </div>
-      <p className="mb-4 text-sm text-muted">
-        Your QR holds only a random revocable token—never your name, phone, or medical records. Generating a new QR immediately revokes the previous one.
-      </p>
+      <p className="mb-4 text-sm text-muted">{t.subtitle}</p>
 
-      {loading && <p className="text-sm text-muted">Loading...</p>}
+      {loading && <p className="text-sm text-muted">{t.loading}</p>}
       {error && (
         <div className="mb-4 rounded-md border border-status-urgent/30 bg-status-urgent-bg p-3 text-sm text-status-urgent">
           {error}
+        </div>
+      )}
+      {notice && (
+        <div className="mb-4 rounded-md border border-status-ok/30 bg-status-ok-bg p-3 text-sm text-status-ok">
+          {notice}
         </div>
       )}
 
       {!loading && qrDataUrl && (
         <div className="mb-4 flex flex-col items-center rounded-md border border-border bg-canvas p-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={qrDataUrl} alt="Patient Health QR Code" className="h-60 w-60" />
+          <img src={qrDataUrl} alt={t.qrImageAlt} className="h-60 w-60" />
           {token && (
             <p className="mt-2 break-all text-center font-mono text-xs text-muted">{token}</p>
           )}
@@ -103,7 +119,7 @@ function PatientQrContent() {
 
       {!loading && !qrDataUrl && hasQr && (
         <div className="mb-4 rounded-md border border-border bg-canvas p-4 text-sm text-muted">
-          An active QR token exists on file. Click below to generate a fresh QR image if you need a new copy (this revokes the old QR).
+          {t.activeTokenHint}
         </div>
       )}
 
@@ -113,7 +129,7 @@ function PatientQrContent() {
         onClick={issueOrRotateQr}
         className="min-h-11 w-full rounded bg-primary px-4 py-2 text-base font-medium text-white hover:bg-primary-dark disabled:opacity-60"
       >
-        {issuing ? 'Generating...' : hasQr ? 'Rotate & Show New QR' : 'Generate My QR'}
+        {issuing ? t.generating : hasQr ? t.rotateButton : t.generateButton}
       </button>
     </div>
   );
@@ -121,8 +137,12 @@ function PatientQrContent() {
 
 export default function PatientQrPage() {
   return (
-    <PortalShell expectedRole="patient" title="My QR">
-      {() => <PatientQrContent />}
+    <PortalShell
+      expectedRole="patient"
+      title={patientEn.shell.titles.qr}
+      titleHi={getPatientCopy('hi').shell.titles.qr}
+    >
+      {(actor) => <PatientQrContent language={actor.language} />}
     </PortalShell>
   );
 }

@@ -102,7 +102,7 @@ export function ReferralsBoardView({
     void fetchReferrals().then(markUpdated);
   }
 
-  const { lastUpdatedLabel, markUpdated } = useLivePolling(fetchReferrals, 20000);
+  const { lastUpdatedLabel, intervalSeconds, markUpdated } = useLivePolling(fetchReferrals);
 
   async function submitTransition(item: ReferralItem) {
     const next = targetStatus[item.id];
@@ -150,7 +150,7 @@ export function ReferralsBoardView({
             {subtitle}
             {lastUpdatedLabel && (
               <span className="ml-2 font-mono text-xs text-primary-dark tabular-nums">
-                · Last updated: {lastUpdatedLabel}
+                · Updated {lastUpdatedLabel} (updates every {intervalSeconds}s)
               </span>
             )}
           </p>

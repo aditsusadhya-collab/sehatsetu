@@ -19,16 +19,76 @@ export interface VisionOcrRequest {
   fetchImpl?: typeof fetch;
 }
 
-function extractJsonObject(text: string): unknown {
+export type LlmProviderName = 'gemini' | 'openai';
+
+export interface ProviderCapabilities {
+  provider: LlmProviderName;
+  supportsPdf: boolean;
+}
+
+export const PROVIDER_CAPABILITIES: Record<LlmProviderName, ProviderCapabilities> = {
+  gemini: {
+    provider: 'gemini',
+    supportsPdf: true,
+  },
+  openai: {
+    provider: 'openai',
+    supportsPdf: false,
+  },
+};
+
+export function getProviderCapabilities(providerName: string): ProviderCapabilities {
+  const norm = providerName.trim().toLowerCase();
+  if (norm === 'gemini') {
+    return PROVIDER_CAPABILITIES.gemini;
+  }
+  return PROVIDER_CAPABILITIES.openai;
+}
+
+export class UnsupportedProviderFileError extends Error {
+  readonly code = 'UNSUPPORTED_FILE_FOR_PROVIDER';
+  readonly nonRetryable = true;
+
+  constructor(provider: string, mime: AllowedMime) {
+    super(
+      `Unsupported file for this provider: ${provider} does not support ${mime} OCR. Upload a photo, or try again with a different file.`
+    );
+    this.name = 'UnsupportedProviderFileError';
+  }
+}
+
+export class MalformedModelOutputError extends Error {
+  readonly code = 'MALFORMED_MODEL_OUTPUT';
+
+  constructor(message = 'Malformed OCR model output: response was not valid schema-matching JSON') {
+    super(message);
+    this.name = 'MalformedModelOutputError';
+  }
+}
+
+function extractJsonObject(text: string): Record<string, unknown> {
   const trimmed = text.trim();
+  if (!trimmed) {
+    throw new MalformedModelOutputError('Malformed model output: empty response');
+  }
   const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const candidate = fenceMatch ? fenceMatch[1]!.trim() : trimmed;
-  return JSON.parse(candidate);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(candidate);
+  } catch {
+    throw new MalformedModelOutputError();
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new MalformedModelOutputError();
+  }
+  return parsed as Record<string, unknown>;
 }
 
 /**
  * Single server-side AI adapter for OCR extraction (Phase 2) and check-in summaries (Phase 4).
  * Reads LLM_PROVIDER, LLM_MODEL, and LLM_API_KEY strictly from server env vars.
+ * PDF OCR is routed only to providers with supportsPdf=true (gemini); openai supports images only.
  */
 export async function extractDocumentWithVision(
   input: VisionOcrRequest
@@ -43,12 +103,16 @@ export async function extractDocumentWithVision(
   }
 
   const fetchFn = input.fetchImpl ?? fetch;
-  const base64 = Buffer.from(input.bytes).toString('base64');
-  const provider = env.LLM_PROVIDER.toLowerCase();
+  const capabilities = getProviderCapabilities(env.LLM_PROVIDER);
 
+  if (input.mime === 'application/pdf' && !capabilities.supportsPdf) {
+    throw new UnsupportedProviderFileError(capabilities.provider, input.mime);
+  }
+
+  const base64 = Buffer.from(input.bytes).toString('base64');
   let rawModelText = '';
 
-  if (provider === 'gemini') {
+  if (capabilities.provider === 'gemini') {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
       env.LLM_MODEL
     )}:generateContent?key=${encodeURIComponent(env.LLM_API_KEY)}`;
@@ -87,17 +151,11 @@ export async function extractDocumentWithVision(
     };
     rawModelText = json.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
   } else {
-    // OpenAI-compatible chat completions with vision
-    const contentPart =
-      input.mime === 'application/pdf'
-        ? {
-            type: 'text',
-            text: `PDF document (base64, ${input.bytes.byteLength} bytes) provided for OCR extraction.`,
-          }
-        : {
-            type: 'image_url',
-            image_url: { url: `data:${input.mime};base64,${base64}` },
-          };
+    // OpenAI-compatible chat completions with vision (images only when supportsPdf=false)
+    const contentPart = {
+      type: 'image_url' as const,
+      image_url: { url: `data:${input.mime};base64,${base64}` },
+    };
 
     const res = await fetchFn('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -135,7 +193,13 @@ export async function extractDocumentWithVision(
   }
 
   const parsedJson = extractJsonObject(rawModelText);
-  return ocrStructuredOutputSchema.parse(parsedJson);
+  const validated = ocrStructuredOutputSchema.safeParse(parsedJson);
+  if (!validated.success) {
+    throw new MalformedModelOutputError(
+      'Malformed OCR model output: response did not match clinical extraction schema'
+    );
+  }
+  return validated.data;
 }
 
 export async function summarizeCheckinAnswers(input: {

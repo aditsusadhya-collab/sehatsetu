@@ -15,7 +15,7 @@ export default function GlobalError({
           <div className="w-full rounded-lg border border-border bg-surface p-6">
             <h1 className="mb-2 text-xl font-semibold">Application Error</h1>
             <p className="mb-4 text-sm text-muted">
-              Unable to load the portal right now. For medical emergencies, dial 108 or 112 immediately.
+              Unable to load the portal right now. For medical emergencies, dial 108 or 112 right away.
             </p>
             <button
               type="button"

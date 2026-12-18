@@ -1,8 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
+  buildEffectiveThresholdMap,
   DEFAULT_URGENT_THRESHOLDS,
+  DEMO_DEFAULT_VITAL_RULES,
   detectUrgentSymptoms,
   evaluateVitalAlert,
+  normalizeTemperatureToCelsius,
+  RECORDED_ONLY_VITAL_NOTE,
   type EffectiveThreshold,
 } from '@/lib/clinical/alerts';
 
@@ -88,7 +92,8 @@ vi.mock('@/lib/supabase/admin', () => ({
             db.outbox.push({
               id: 'out-notify',
               event_type: 'alert.notify',
-              payload: { alert_id: alertId },
+              idempotency_key: `alert.notify:${alertId}`,
+              payload: { alert_id: alertId, event: 'created' },
               attempts: 0,
               status: 'pending',
               run_after: new Date(Date.now() - 1000).toISOString(),
@@ -97,10 +102,11 @@ vi.mock('@/lib/supabase/admin', () => ({
               db.outbox.push({
                 id: 'out-escalate',
                 event_type: 'alert.escalate',
+                idempotency_key: `alert.escalate:${alertId}`,
                 payload: { alert_id: alertId },
                 attempts: 0,
                 status: 'pending',
-                run_after: new Date(Date.now() - 1000).toISOString(),
+                run_after: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
               });
             }
           }
@@ -209,7 +215,14 @@ vi.mock('@/lib/supabase/admin', () => ({
             filters.push((r) => (r[col] ?? null) === val);
             return builder;
           },
-          lte: () => builder,
+          lte: (col: string, val: unknown) => {
+            filters.push((r) => {
+              const raw = r[col];
+              if (typeof raw !== 'string' || typeof val !== 'string') return false;
+              return Date.parse(raw) <= Date.parse(val);
+            });
+            return builder;
+          },
           order: () => builder,
           limit: () => builder,
           range: () => builder,
@@ -236,6 +249,13 @@ vi.mock('@/lib/supabase/admin', () => ({
               },
             };
             return upd;
+          },
+          upsert: async (row: Record<string, unknown>) => {
+            const rows = getTable(schemaName, table);
+            if (!rows.some((r) => r.idempotency_key && r.idempotency_key === row.idempotency_key)) {
+              rows.push({ id: `out-${rows.length + 1}`, attempts: 0, ...row });
+            }
+            return { error: null };
           },
         };
         return builder;
@@ -288,10 +308,114 @@ describe('Deterministic vital & symptom alert rules', () => {
     expect(evaluateVitalAlert({ type: 'bp', systolic: 168, diastolic: 85 }, custom).severity).toBe('urgent');
   });
 
-  it('detects urgent check-in symptoms deterministically', () => {
+  it('evaluates BP and glucose watch bands and boundary values accurately', () => {
+    const defaults = new Map<string, EffectiveThreshold>(Object.entries(DEFAULT_URGENT_THRESHOLDS));
+    expect(DEMO_DEFAULT_VITAL_RULES.bp_systolic.status).toBe('demo default, pending clinician review');
+
+    // BP boundaries: normal 91-139 / <90, watch <=90 or 140-179 / 90-119, urgent >=180 / >=120
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 91, diastolic: 70 }, defaults).severity).toBeNull();
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 139, diastolic: 89 }, defaults).severity).toBeNull();
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 90, diastolic: 70 }, defaults).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 140, diastolic: 85 }, defaults).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 120, diastolic: 90 }, defaults).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 179, diastolic: 119 }, defaults).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 180, diastolic: 119 }, defaults).severity).toBe('urgent');
+
+    // Glucose boundaries: <70 urgent, 70..200 normal, 201..300 watch, >300 urgent
+    expect(evaluateVitalAlert({ type: 'blood_glucose', value: 69 }, defaults).severity).toBe('urgent');
+    expect(evaluateVitalAlert({ type: 'blood_glucose', value: 70 }, defaults).severity).toBeNull();
+    expect(evaluateVitalAlert({ type: 'blood_glucose', value: 200 }, defaults).severity).toBeNull();
+    expect(evaluateVitalAlert({ type: 'blood_glucose', value: 201 }, defaults).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'blood_glucose', value: 300 }, defaults).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'blood_glucose', value: 301 }, defaults).severity).toBe('urgent');
+  });
+
+  it('evaluates SpO2 and temperature (Celsius and Fahrenheit) boundaries and marks heart_rate/weight recorded-only', () => {
+    // SpO2: <92 urgent, 92..94 watch, >=95 normal
+    expect(evaluateVitalAlert({ type: 'spo2', value: 90, unit: '%' }).severity).toBe('urgent');
+    expect(evaluateVitalAlert({ type: 'spo2', value: 90, unit: '%' }).callEmergency).toBe(true);
+    expect(evaluateVitalAlert({ type: 'spo2', value: 91.9, unit: '%' }).severity).toBe('urgent');
+    expect(evaluateVitalAlert({ type: 'spo2', value: 92, unit: '%' }).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'spo2', value: 94, unit: '%' }).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'spo2', value: 95, unit: '%' }).severity).toBeNull();
+
+    // Temperature unit conversion (F and C)
+    expect(normalizeTemperatureToCelsius(100.4, 'F').celsius).toBe(38);
+    expect(normalizeTemperatureToCelsius(103.1, 'F').celsius).toBe(39.5);
+    expect(evaluateVitalAlert({ type: 'temperature', value: 34.9, unit: 'C' }).severity).toBe('urgent');
+    expect(evaluateVitalAlert({ type: 'temperature', value: 35.0, unit: 'C' }).severity).toBeNull();
+    expect(evaluateVitalAlert({ type: 'temperature', value: 37.9, unit: 'C' }).severity).toBeNull();
+    expect(evaluateVitalAlert({ type: 'temperature', value: 38.0, unit: 'C' }).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'temperature', value: 39.4, unit: 'C' }).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'temperature', value: 39.5, unit: 'C' }).severity).toBe('urgent');
+
+    expect(evaluateVitalAlert({ type: 'temperature', value: 94.9, unit: 'F' }).severity).toBe('urgent');
+    expect(evaluateVitalAlert({ type: 'temperature', value: 95.0, unit: 'F' }).severity).toBeNull();
+    expect(evaluateVitalAlert({ type: 'temperature', value: 100.3, unit: 'F' }).severity).toBeNull();
+    expect(evaluateVitalAlert({ type: 'temperature', value: 100.4, unit: 'F' }).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'temperature', value: 103.0, unit: 'F' }).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'temperature', value: 103.1, unit: 'F' }).severity).toBe('urgent');
+
+    // Recorded-only vitals produce no alert and explicit evaluationNote
+    const hr = evaluateVitalAlert({ type: 'heart_rate', value: 120, unit: 'bpm' });
+    expect(hr.severity).toBeNull();
+    expect(hr.evaluated).toBe(false);
+    expect(hr.evaluationNote).toBe(RECORDED_ONLY_VITAL_NOTE);
+
+    const wt = evaluateVitalAlert({ type: 'weight', value: 60, unit: 'kg' });
+    expect(wt.severity).toBeNull();
+    expect(wt.evaluated).toBe(false);
+    expect(wt.evaluationNote).toBe(RECORDED_ONLY_VITAL_NOTE);
+  });
+
+  it('respects threshold override precedence (per-patient > global DB > code defaults)', () => {
+    const merged = buildEffectiveThresholdMap(
+      [{ type: 'bp_systolic', urgent_low: null, urgent_high: 180, watch_low: null, watch_high: null }],
+      [{ type: 'bp_systolic', urgent_low: null, urgent_high: 165, watch_low: null, watch_high: 130 }]
+    );
+    expect(merged.get('bp_systolic')?.watchHigh).toBe(130);
+    expect(merged.get('bp_systolic')?.urgentHigh).toBe(165);
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 135, diastolic: 80 }, merged).severity).toBe('watch');
+    expect(evaluateVitalAlert({ type: 'bp', systolic: 166, diastolic: 80 }, merged).severity).toBe('urgent');
+  });
+
+  it('detects urgent check-in symptoms deterministically with English and Hindi negation handling', () => {
+    // Affirmed English & Hindi
     expect(detectUrgentSymptoms(['chest pain'], '')).toEqual(['chest pain']);
     expect(detectUrgentSymptoms([], 'Feeling severe breathlessness today')).toEqual(['breathlessness']);
+    expect(detectUrgentSymptoms([], 'chest pain')).toEqual(['chest pain']);
+    expect(detectUrgentSymptoms([], 'सीने में दर्द है')).toEqual(['chest pain']);
+    expect(detectUrgentSymptoms([], 'छाती में दर्द है')).toEqual(['chest pain']);
     expect(detectUrgentSymptoms([], 'Mild headache')).toEqual([]);
+
+    // Negated English (preceding window)
+    expect(detectUrgentSymptoms([], 'no chest pain')).toEqual([]);
+    expect(detectUrgentSymptoms([], 'NO CHEST PAIN!')).toEqual([]);
+    expect(detectUrgentSymptoms([], 'no chest pain, feeling fine')).toEqual([]);
+    expect(detectUrgentSymptoms([], 'without chest pain')).toEqual([]);
+    expect(detectUrgentSymptoms([], 'Patient denies chest-pain or shortness of breath')).toEqual([]);
+    expect(
+      detectUrgentSymptoms([], 'Patient denies fever, cough, cold, headache or chest pain')
+    ).toEqual(['chest pain']); // Outside 4-word negation window -> conservative safety alert
+    expect(detectUrgentSymptoms([], 'not having chest pain; never fainted; absence of confusion')).toEqual([]);
+
+    // Negated Hindi (following & preceding)
+    expect(detectUrgentSymptoms([], 'छाती में दर्द नहीं')).toEqual([]);
+    expect(detectUrgentSymptoms([], 'सीने में दर्द नहीं है।')).toEqual([]);
+    expect(detectUrgentSymptoms([], 'सीने में दर्द न')).toEqual([]);
+    expect(detectUrgentSymptoms([], 'नहीं हो रहा सीने में दर्द')).toEqual([]);
+
+    // Contrast & mixed negated + affirmed -> safety bias alerts
+    expect(detectUrgentSymptoms([], 'no fever but chest pain')).toEqual(['chest pain']);
+    expect(detectUrgentSymptoms([], 'no chest pain earlier, now chest pain again')).toEqual([
+      'chest pain',
+    ]);
+    expect(detectUrgentSymptoms([], 'छाती में दर्द नहीं लेकिन सांस फूलना')).toEqual([
+      'breathlessness',
+    ]);
+    expect(detectUrgentSymptoms([], 'no chest pain yesterday, today CHEST PAIN.')).toEqual([
+      'chest pain',
+    ]);
   });
 });
 
@@ -317,69 +441,102 @@ describe('Phase 4 Gate: high BP entry reaches doctor screen and escalates if una
   });
 
   it('creates urgent alert on high BP, delivers to doctor queue, escalates, and resolves', async () => {
-    // 1. Patient submits high BP 188/122
-    const vitalRes = await postVital(
-      new Request('http://localhost:3000/api/v1/vitals', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          patientId: PATIENT_ID,
-          type: 'bp',
-          systolic: 188,
-          diastolic: 122,
-          unit: 'mmHg',
+    // 1. Patient submits high BP 188/122 with ALERT_ESCALATION_MINUTES=2
+    const origEscMinutes = process.env.ALERT_ESCALATION_MINUTES;
+    process.env.ALERT_ESCALATION_MINUTES = '2';
+    try {
+      const vitalRes = await postVital(
+        new Request('http://localhost:3000/api/v1/vitals', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            patientId: PATIENT_ID,
+            type: 'bp',
+            systolic: 188,
+            diastolic: 122,
+            unit: 'mmHg',
+          }),
+        })
+      );
+      expect(vitalRes.status).toBe(201);
+      const vitalJson = await vitalRes.json();
+      expect(vitalJson.severity).toBe('urgent');
+      expect(vitalJson.callEmergency).toBe(true);
+      expect(vitalJson.emergencyMessage).toBe('Call 108 / 112 now');
+
+      // Immediate worker run in vitals route dispatches alert.notify right away
+      const notifyJob = db.outbox.find(
+        (j) =>
+          j.event_type === 'alert.notify' &&
+          (j.payload as { event?: string })?.event !== 'escalated'
+      );
+      expect(notifyJob?.status).toBe('done');
+
+      // alert.escalate is scheduled ~2 min in the future and NOT due immediately
+      const escJob = db.outbox.find((j) => j.event_type === 'alert.escalate');
+      expect(escJob?.status).toBe('pending');
+      const runAfterDeltaMs = Date.parse(String(escJob?.run_after)) - Date.now();
+      expect(runAfterDeltaMs).toBeGreaterThan(60_000);
+      expect(runAfterDeltaMs).toBeLessThanOrEqual(2 * 60_000 + 5000);
+
+      // Running worker before due time keeps alert open
+      await processOutboxBatch(10);
+      expect(db.alerts[0]?.status).toBe('open');
+
+      // 2. Doctor opens alerts screen -> sees the high BP alert immediately
+      db.actor = {
+        authId: 'auth-doc-1',
+        userId: 'user-doc-1',
+        role: 'doctor',
+        status: 'active',
+        fullName: 'Dr. Arvind Mishra',
+        language: 'en',
+        villageIds: [VILLAGE_ID],
+        staffVerifiedAt: '2026-12-01T00:00:00Z',
+        aal: 'aal2',
+      };
+
+      const docAlertsRes = await getAlerts(
+        new Request('http://localhost:3000/api/v1/alerts?status=open,escalated')
+      );
+      expect(docAlertsRes.status).toBe(200);
+      const docAlerts = await docAlertsRes.json();
+      expect(docAlerts.items).toHaveLength(1);
+      expect(docAlerts.items[0]?.severity).toBe('urgent');
+      expect(docAlerts.items[0]?.reason).toContain('188/122');
+
+      // 3. Once 2 minutes elapse and worker runs, alert status becomes 'escalated'
+      // and an escalated notification job is enqueued
+      await processOutboxBatch(10, { now: new Date(Date.now() + 2 * 60 * 1000 + 5000) });
+      expect(db.alerts[0]?.status).toBe('escalated');
+      expect(
+        db.outbox.some(
+          (j) =>
+            j.event_type === 'alert.notify' &&
+            (j.payload as { event?: string })?.event === 'escalated'
+        )
+      ).toBe(true);
+
+      // 4. Doctor resolves the escalated alert with a resolution note
+      const alertId = docAlerts.items[0]!.id as string;
+      const resolveRes = await patchAlert(
+        new Request(`http://localhost:3000/api/v1/alerts/${alertId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            status: 'resolved',
+            resolutionNote: 'Contacted patient and adjusted Amlodipine',
+          }),
         }),
-      })
-    );
-    expect(vitalRes.status).toBe(201);
-    const vitalJson = await vitalRes.json();
-    expect(vitalJson.severity).toBe('urgent');
-    expect(vitalJson.callEmergency).toBe(true);
-    expect(vitalJson.emergencyMessage).toBe('Call 108 / 112 now');
-    expect(db.outbox.some((j) => j.event_type === 'alert.escalate')).toBe(true);
-
-    // 2. Doctor opens alerts screen -> sees the high BP alert immediately
-    db.actor = {
-      authId: 'auth-doc-1',
-      userId: 'user-doc-1',
-      role: 'doctor',
-      status: 'active',
-      fullName: 'Dr. Arvind Mishra',
-      language: 'en',
-      villageIds: [VILLAGE_ID],
-      staffVerifiedAt: '2026-12-01T00:00:00Z',
-      aal: 'aal2',
-    };
-
-    const docAlertsRes = await getAlerts(
-      new Request('http://localhost:3000/api/v1/alerts?status=open,escalated')
-    );
-    expect(docAlertsRes.status).toBe(200);
-    const docAlerts = await docAlertsRes.json();
-    expect(docAlerts.items).toHaveLength(1);
-    expect(docAlerts.items[0]?.severity).toBe('urgent');
-    expect(docAlerts.items[0]?.reason).toContain('188/122');
-
-    // 3. If unacknowledged when 15-min escalation job fires, alert status becomes 'escalated'
-    await processOutboxBatch(10);
-    expect(db.alerts[0]?.status).toBe('escalated');
-
-    // 4. Doctor resolves the escalated alert with a resolution note
-    const alertId = docAlerts.items[0]!.id as string;
-    const resolveRes = await patchAlert(
-      new Request(`http://localhost:3000/api/v1/alerts/${alertId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          status: 'resolved',
-          resolutionNote: 'Contacted patient and adjusted Amlodipine',
-        }),
-      }),
-      { params: Promise.resolve({ id: alertId }) }
-    );
-    expect(resolveRes.status).toBe(200);
-    const resolveJson = await resolveRes.json();
-    expect(resolveJson.status).toBe('resolved');
+        { params: Promise.resolve({ id: alertId }) }
+      );
+      expect(resolveRes.status).toBe(200);
+      const resolveJson = await resolveRes.json();
+      expect(resolveJson.status).toBe('resolved');
+    } finally {
+      if (origEscMinutes !== undefined) process.env.ALERT_ESCALATION_MINUTES = origEscMinutes;
+      else delete process.env.ALERT_ESCALATION_MINUTES;
+    }
   });
 
   it('triggers urgent alert and emergency prompt on urgent check-in symptom', async () => {
@@ -403,5 +560,87 @@ describe('Phase 4 Gate: high BP entry reaches doctor screen and escalates if una
     expect(json.urgentSymptoms).toContain('chest pain');
     expect(db.alerts).toHaveLength(1);
     expect(db.outbox.some((j) => j.event_type === 'checkin.summarize')).toBe(true);
+    expect(db.outbox.some((j) => j.event_type === 'alert.notify' && j.status === 'done')).toBe(true);
+    expect(db.outbox.some((j) => j.event_type === 'alert.escalate' && j.status === 'pending')).toBe(true);
+  });
+
+  it('evaluates SpO2 90 (urgent), temperature watch band (watch), and heart_rate (recorded only) through POST /api/v1/vitals', async () => {
+    const spo2Res = await postVital(
+      new Request('http://localhost:3000/api/v1/vitals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          patientId: PATIENT_ID,
+          type: 'spo2',
+          value: 90,
+          unit: '%',
+        }),
+      })
+    );
+    expect(spo2Res.status).toBe(201);
+    const spo2Json = await spo2Res.json();
+    expect(spo2Json.severity).toBe('urgent');
+    expect(spo2Json.callEmergency).toBe(true);
+    expect(spo2Json.evaluated).toBe(true);
+
+    const tempRes = await postVital(
+      new Request('http://localhost:3000/api/v1/vitals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          patientId: PATIENT_ID,
+          type: 'temperature',
+          value: 101.2,
+          unit: 'F',
+        }),
+      })
+    );
+    expect(tempRes.status).toBe(201);
+    const tempJson = await tempRes.json();
+    expect(tempJson.severity).toBe('watch');
+    expect(tempJson.callEmergency).toBe(false);
+    expect(tempJson.evaluated).toBe(true);
+
+    const hrRes = await postVital(
+      new Request('http://localhost:3000/api/v1/vitals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          patientId: PATIENT_ID,
+          type: 'heart_rate',
+          value: 95,
+          unit: 'bpm',
+        }),
+      })
+    );
+    expect(hrRes.status).toBe(201);
+    const hrJson = await hrRes.json();
+    expect(hrJson.severity).toBeNull();
+    expect(hrJson.evaluated).toBe(false);
+    expect(hrJson.evaluationNote).toBe(RECORDED_ONLY_VITAL_NOTE);
+    expect(db.alerts).toHaveLength(2);
+  });
+
+  it('creates no urgent alert for check-in saying "no chest pain, feeling fine"', async () => {
+    const res = await submitCheckin(
+      new Request('http://localhost:3000/api/v1/checkins/new', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          medicinesTaken: 'all',
+          sideEffects: [],
+          symptoms: [],
+          newProblems: 'no chest pain, feeling fine',
+          alertFollowup: '',
+        }),
+      }),
+      { params: Promise.resolve({ id: 'new' }) }
+    );
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.callEmergency).toBe(false);
+    expect(json.urgentSymptoms).toEqual([]);
+    expect(json.alertId).toBeNull();
+    expect(db.alerts).toHaveLength(0);
   });
 });

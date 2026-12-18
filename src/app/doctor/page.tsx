@@ -59,8 +59,12 @@ function DoctorPatientsContent({ actor }: { actor: CurrentActor }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-surface p-5">
         <div>
-          <h1 className="font-serif text-xl font-bold text-primary-dark">Doctor Portal — {actor.fullName}</h1>
+          <h1 className="font-serif text-xl font-bold text-primary-dark">
+            Doctor Portal — {actor.fullName}
+            {actor.displayCode ? ` (${actor.displayCode})` : ''}
+          </h1>
           <p className="text-sm text-muted">
+            {actor.division ? `${actor.division} · ` : ''}
             Assigned villages: {actor.villageIds.length}. Open a patient by QR or search below.
           </p>
         </div>

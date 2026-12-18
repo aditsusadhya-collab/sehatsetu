@@ -4,9 +4,18 @@ import React, { use, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { PortalShell } from '@/components/PortalShell';
+import { Icon } from '@/components/Icon';
 import { StatusBadge } from '@/components/StatusBadge';
 import { PatientTimelineView } from '@/components/PatientTimelineView';
-import { findAllergyMatches } from '@/lib/clinical/allergy-check';
+import { getCopy } from '@/lib/i18n';
+import type { Language } from '@/types/database';
+import {
+  findAllergyMatches,
+  formatAllergyWarningText,
+  formatUnverifiedAllergyNoticeText,
+} from '@/lib/clinical/allergy-check';
+import { calculatePrescriptionSavings } from '@/lib/pharmacy/savings';
+import { RECORDED_ONLY_VITAL_NOTE } from '@/lib/clinical/alerts';
 
 interface MedicineOption {
   id: string;
@@ -76,7 +85,14 @@ function addDaysIso(days: number): string {
   return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
-function DoctorPatientWorkspace({ patientId }: { patientId: string }) {
+function DoctorPatientWorkspace({
+  patientId,
+  language = 'en',
+}: {
+  patientId: string;
+  language?: Language;
+}) {
+  const allergyCopy = getCopy(language).clinical.allergy;
   const searchParams = useSearchParams();
   const appointmentId = searchParams.get('appointmentId') ?? undefined;
 
@@ -97,6 +113,11 @@ function DoctorPatientWorkspace({ patientId }: { patientId: string }) {
   const [rxItems, setRxItems] = useState<RxDraftItem[]>([]);
   const [ackAllergy, setAckAllergy] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  const rxSavings = useMemo(
+    () => calculatePrescriptionSavings(rxItems, medicines),
+    [rxItems, medicines]
+  );
 
   // Thresholds editor
   const [bpSysUrgent, setBpSysUrgent] = useState('180');
@@ -184,8 +205,8 @@ function DoctorPatientWorkspace({ patientId }: { patientId: string }) {
     await fetchWorkspace();
   }
 
-  const allergyWarnings = useMemo(() => {
-    if (!summary) return [];
+  const allergyCheck = useMemo(() => {
+    if (!summary) return { verified: [], unverified: [] };
     const medMap = new Map(medicines.map((m) => [m.id, m.genericName]));
     return findAllergyMatches(
       rxItems.map((item) => ({
@@ -465,6 +486,9 @@ function DoctorPatientWorkspace({ patientId }: { patientId: string }) {
                   {v.type === 'bp'
                     ? `BP ${v.systolic}/${v.diastolic} ${v.unit}`
                     : `${v.type} ${v.value} ${v.unit}`}{' '}
+                  {(v.type === 'heart_rate' || v.type === 'weight') && (
+                    <span className="text-xs text-muted">({RECORDED_ONLY_VITAL_NOTE}) </span>
+                  )}
                   <span className="text-xs text-muted">
                     ({new Date(v.measured_at).toLocaleString()})
                   </span>
@@ -558,7 +582,10 @@ function DoctorPatientWorkspace({ patientId }: { patientId: string }) {
 
         <div className="space-y-3 border-t border-border pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-base font-medium text-ink">Prescribed Medicines</h3>
+            <div>
+              <h3 className="text-base font-medium text-ink">Prescribed Medicines</h3>
+              <p className="text-xs text-muted">{allergyCopy.disclaimer}</p>
+            </div>
             {medicines.length > 0 && (
               <button
                 type="button"
@@ -643,14 +670,35 @@ function DoctorPatientWorkspace({ patientId }: { patientId: string }) {
             </div>
           ))}
 
-          {allergyWarnings.length > 0 && (
+          {allergyCheck.unverified.length > 0 && (
+            <div
+              role="note"
+              className="rounded-md border border-dashed border-info/50 bg-info-bg p-3 text-sm text-ink"
+            >
+              <div className="flex items-start gap-2">
+                <Icon name="info" size={18} className="mt-0.5 shrink-0 text-info" />
+                <div className="space-y-1">
+                  {allergyCheck.unverified.map((w, idx) => (
+                    <p key={`${w.medicineId}-${w.allergySubstance}-${idx}`}>
+                      {formatUnverifiedAllergyNoticeText(w, language)}
+                    </p>
+                  ))}
+                  <p className="text-xs text-muted">{allergyCopy.disclaimer}</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {allergyCheck.verified.length > 0 && (
             <div className="rounded-md border border-status-urgent/40 bg-status-urgent-bg p-4">
-              <p className="font-medium text-status-urgent">
-                Allergy Warning:{' '}
-                {allergyWarnings
-                  .map((w) => `${w.genericName} matches recorded allergy "${w.allergySubstance}" (${w.severity})`)
-                  .join('; ')}
+              <p className="flex items-center gap-2 font-medium text-status-urgent">
+                <Icon name="urgent" size={18} className="shrink-0" />
+                <span>
+                  {allergyCopy.verifiedTitle}:{' '}
+                  {allergyCheck.verified.map(formatAllergyWarningText).join('; ')}
+                </span>
               </p>
+              <p className="mt-1 text-xs text-muted">{allergyCopy.disclaimer}</p>
               <label className="mt-2 inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink">
                 <input
                   type="checkbox"
@@ -662,6 +710,16 @@ function DoctorPatientWorkspace({ patientId }: { patientId: string }) {
             </div>
           )}
         </div>
+
+        {rxItems.length > 0 && (
+          <div className="rounded-md border border-status-ok/35 bg-status-ok-bg px-4 py-3 text-sm text-status-ok">
+            <span className="font-semibold">
+              Saves ₹{rxSavings.savingsInr.toFixed(2)} versus market
+            </span>{' '}
+            across {rxSavings.totalUnits} units (clinic ₹{rxSavings.clinicCostInr.toFixed(2)} vs
+            market ₹{rxSavings.marketCostInr.toFixed(2)} — illustrative demo prices).
+          </div>
+        )}
 
         <button
           type="submit"
@@ -836,7 +894,7 @@ export default function DoctorPatientDetailPage({
 
   return (
     <PortalShell expectedRole="doctor" title="Patient Summary">
-      {() => (
+      {(actor) => (
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
             <Link
@@ -852,7 +910,7 @@ export default function DoctorPatientDetailPage({
               All Patients
             </Link>
           </div>
-          <DoctorPatientWorkspace patientId={id} />
+          <DoctorPatientWorkspace patientId={id} language={actor.language} />
         </div>
       )}
     </PortalShell>

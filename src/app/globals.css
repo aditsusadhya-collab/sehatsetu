@@ -9,6 +9,10 @@
     color: #26231B;
   }
 
+  html:lang(hi) body {
+    line-height: 1.65;
+  }
+
   body {
     min-height: 100vh;
     background-color: #FBF8F0;

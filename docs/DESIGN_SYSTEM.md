@@ -1,6 +1,6 @@
 # Sehat Safe — Warm Civic Health Portal Design System
 
-Target standard: Government-grade, warm parchment & olive institutional UI, WCAG 2.1 AA compliant (`>= 4.5:1` normal text, `>= 3:1` UI components & large display), zero cool blues/purples/slates, zero gradients or glass effects, `360px` mobile-first, bilingual English + Hindi (Devanagari).
+Target standard: Government-grade, warm parchment & olive institutional UI, tested against WCAG 2.1 AA on public pages (`>= 4.5:1` normal text, `>= 3:1` UI components & large display), zero cool blues/purples/slates, zero gradients or glass effects, `360px` mobile-first, bilingual English + Hindi (Devanagari).
 
 ## 1. Color Tokens (Preserving Tailwind Token Names in `tailwind.config.ts`)
 
@@ -15,7 +15,7 @@ Target standard: Government-grade, warm parchment & olive institutional UI, WCAG
 | `primary` | `#4F5E22` | Olive institutional primary action buttons & active highlights |
 | `primary-dark` | `#3C4818` | Civic header/footer background, H1/H2 headings, primary hover |
 | `primary-soft` | `#EBF0DA` | Soft warm olive tint for selected pills, active nav, notices |
-| `gov-saffron` | `#D9730D` | Accent top rule (3px), active indicator borders, dark-text badges only (NEVER text on light canvas) |
+| `gov-saffron` | `#D9730D` | Accent top rule (4px / `h-1`), active indicator borders, dark-text badges only (NEVER text on light canvas) |
 | `gov-green` | `#3C7A2B` | Status/accent secondary green aligned with `status-ok` |
 | `status-ok` | `#2E6120` | Verified / normal status text & icon (`#3C7A2B` adjusted for `>= 4.5:1` inside tinted pill) |
 | `status-ok-bg` | `#E8F2E2` | Soft sage pill background |
@@ -62,7 +62,7 @@ Calculated via sRGB relative luminance ($L = 0.2126R + 0.7152G + 0.0722B$):
 
 ## 4. Layout, Chrome & Components
 - **Radius & Borders**: `4px–6px` (`rounded` / `rounded-md`), `1px solid border` (`#E1DAC4`), zero heavy drop shadows (`shadow-none` / subtle `shadow-sm` only on dialogs).
-- **Header**: Thin `3px` top rule in `#D9730D`, original clean medical-cross geometric wordmark (no Ashoka Chakra, State Emblem, or flag), breadcrumbs on inner portal pages, EN / हिंदी toggle, always-accessible `108 / 112` emergency bar.
+- **Header**: Thin `4px` (`h-1`) top rule in `#D9730D`, original clean medical-cross geometric wordmark (no Ashoka Chakra, State Emblem, or flag), breadcrumbs on inner portal pages, EN / हिंदी toggle, always-accessible `108 / 112` emergency bar.
 - **Data Displays**: Structured tables (`<table>`), definition lists (`<dl>`), semantic notice boxes (`<aside>` / left-bordered boxes).
 - **Footer**: Accessibility statement anchor, Help / Emergency link, Contact line, and prominent `"Demo data — fictional village records only"` notice.
 

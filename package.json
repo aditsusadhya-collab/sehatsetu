@@ -15,7 +15,11 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "seed": "tsx supabase/seed.ts",
-    "ai:verify": "tsx scripts/verify-ai-prompts.ts"
+    "seed:demo": "tsx supabase/seed-demo.ts",
+    "demo:check": "tsx scripts/check-demo-data.ts",
+    "ai:verify": "tsx scripts/verify-ai-prompts.ts",
+    "ocr:smoke": "tsx scripts/ocr-smoke.ts",
+    "notify:test": "tsx scripts/test-notify.ts"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",

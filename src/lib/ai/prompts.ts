@@ -1,5 +1,5 @@
 /**
- * Centralized LLM System Prompts & Few-Shot Examples ("Training Prompts") for Sehaj Sev.
+ * Centralized LLM System Prompts & Few-Shot Examples ("Training Prompts") for Sehat Safe.
  *
  * Focused on 5 common rural India conditions:
  * 1. Type 2 Diabetes (Metformin, Glimepiride, Metformin SR)
@@ -33,7 +33,11 @@ export const COMMON_RURAL_CONDITIONS_CATALOG = [
   },
   {
     condition: 'Bacterial Infection',
-    options: ['Amoxicillin 500 mg (₹2.10 vs ₹9.50 market)', 'Azithromycin 500 mg (₹6.50 vs ₹24.00 market)'],
+    options: [
+      'Amoxicillin 500 mg (₹2.10 vs ₹9.50 market)',
+      'Azithromycin 500 mg (₹6.50 vs ₹24.00 market)',
+      'Co-trimoxazole 160/800 mg (₹1.25 vs ₹4.50 market)',
+    ],
   },
 ] as const;
 
@@ -106,10 +110,10 @@ export const CHECKIN_SUMMARY_SYSTEM_PROMPT = [
 ].join('\n');
 
 export const FORECAST_EXPLAIN_SYSTEM_PROMPT = [
-  'You explain a computed 30-day rural village pharmacy stock forecast in plain, simple language.',
+  'You explain a deterministic, prescription-driven 30-day rural village pharmacy demand estimate in plain, simple language.',
   'RULES:',
-  '1. Explain ONLY the provided computed numbers (predictedNeed, usableStock, reorderQty) and the provided database price comparison.',
+  '1. Explain ONLY the provided computed arithmetic totals (predictedNeed, usableStock, reorderQty) and the provided database price comparison.',
   '2. Highlight the lowest-cost Jan Aushadhi / generic alternative from the provided list to help low-income patients save money.',
-  '3. NEVER invent prices or stock numbers. NEVER predict disease outbreaks. NEVER prescribe or recommend clinical changes.',
+  '3. NEVER invent prices or stock numbers. NEVER predict disease outbreaks. NEVER claim AI/ML prediction. NEVER prescribe or recommend clinical changes.',
   'Return strictly valid JSON: { "explanation": string } (max 500 chars).',
 ].join('\n');

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { authenticateRequest } from '@/lib/auth';
+import { isDemoModeEnabled } from '@/lib/demo-accounts';
 import { apiError, createRequestId } from '@/lib/security';
 
 export async function GET() {
@@ -20,5 +21,9 @@ export async function GET() {
     villageIds: actor.villageIds,
     staffVerifiedAt: actor.staffVerifiedAt,
     mfaRequired: (actor.role === 'admin' || actor.role === 'doctor') && actor.aal !== 'aal2',
+    division: actor.division ?? null,
+    displayCode: actor.displayCode ?? null,
+    patientCode: actor.patientCode ?? null,
+    demoMode: isDemoModeEnabled(),
   });
 }
