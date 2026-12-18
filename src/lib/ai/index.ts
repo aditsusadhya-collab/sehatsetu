@@ -292,22 +292,22 @@ export async function explainPharmacyForecast(input: {
     return deterministicFallback;
   }
 
-  const env = getServerEnv();
-  if (!env.LLM_PROVIDER || !env.LLM_MODEL || !env.LLM_API_KEY) {
-    return deterministicFallback;
-  }
-
-  const fetchFn = input.fetchImpl ?? fetch;
-  const provider = env.LLM_PROVIDER.toLowerCase();
-  const userPayload = JSON.stringify({
-    medicineName: input.medicineName,
-    predictedNeed: input.predictedNeed,
-    usableStock: input.usableStock,
-    reorderQty: input.reorderQty,
-    cheaperAlternatives: input.alternatives,
-  });
-
   try {
+    const env = getServerEnv();
+    if (!env.LLM_PROVIDER || !env.LLM_MODEL || !env.LLM_API_KEY) {
+      return deterministicFallback;
+    }
+
+    const fetchFn = input.fetchImpl ?? fetch;
+    const provider = env.LLM_PROVIDER.toLowerCase();
+    const userPayload = JSON.stringify({
+      medicineName: input.medicineName,
+      predictedNeed: input.predictedNeed,
+      usableStock: input.usableStock,
+      reorderQty: input.reorderQty,
+      cheaperAlternatives: input.alternatives,
+    });
+
     let rawModelText = '';
     if (provider === 'gemini') {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(

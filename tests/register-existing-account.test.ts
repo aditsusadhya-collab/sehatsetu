@@ -57,6 +57,7 @@ function makeRegisterRequest(body: Record<string, unknown>) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      host: 'localhost:3000',
       origin: 'http://localhost:3000',
     },
     body: JSON.stringify(body),

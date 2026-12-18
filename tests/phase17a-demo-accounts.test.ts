@@ -102,6 +102,7 @@ function makeDemoRequest(body: unknown, ip = '203.0.113.10') {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      host: 'localhost:3000',
       origin: 'http://localhost:3000',
       'x-forwarded-for': ip,
     },
