@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import type { Language } from '@/types/database';
 import { getCopy } from '@/lib/i18n';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -20,7 +20,13 @@ interface VillageOption {
 
 type RegisterRole = 'patient' | 'health_worker' | 'doctor' | 'pharmacist';
 
+function portalPathForRole(role: string): string {
+  if (role === 'health_worker') return '/health-worker';
+  return `/${role}`;
+}
+
 function RegisterFormContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const initialVillageParam = searchParams.get('villageId') ?? '';
   const rawRoleParam = searchParams.get('role');
@@ -125,6 +131,11 @@ function RegisterFormContent() {
         return;
       }
 
+      if (data.existingAccountSignedIn && data.status === 'active') {
+        router.push(portalPathForRole(String(data.role ?? 'patient')));
+        return;
+      }
+
       setCreatedResult({ role: data.role, status: data.status });
     } catch {
       setSubmitError('Network error during registration');
@@ -189,8 +200,14 @@ function RegisterFormContent() {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               {submitError && (
-                <div className="rounded-md border border-status-urgent/30 bg-status-urgent-bg p-3 text-sm text-status-urgent">
-                  {submitError}
+                <div className="space-y-2 rounded-md border border-status-urgent/30 bg-status-urgent-bg p-3 text-sm text-status-urgent">
+                  <p>{submitError}</p>
+                  <Link
+                    href="/login"
+                    className="inline-flex min-h-11 items-center rounded border border-border-strong bg-surface px-3 text-xs font-medium text-primary-dark hover:bg-canvas"
+                  >
+                    {t.nav.login}
+                  </Link>
                 </div>
               )}
 

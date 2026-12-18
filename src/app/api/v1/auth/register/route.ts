@@ -1,8 +1,23 @@
 import { NextResponse } from 'next/server';
+import { writeAuditLog } from '@/lib/audit';
 import { registerSchema } from '@/lib/contracts';
 import { checkRateLimit, rateLimitErrorResponse } from '@/lib/rate-limit';
 import { apiError, createRequestId, extractClientIp, logOperationalEvent, verifySameOrigin } from '@/lib/security';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
+
+function isAlreadyRegisteredAuthError(err: { message?: string; code?: string } | null): boolean {
+  if (!err) return false;
+  const code = (err.code ?? '').toLowerCase();
+  const msg = (err.message ?? '').toLowerCase();
+  return (
+    code === 'email_exists' ||
+    code === 'user_already_exists' ||
+    msg.includes('already been registered') ||
+    msg.includes('already exists') ||
+    msg.includes('already registered')
+  );
+}
 
 export async function POST(request: Request) {
   const requestId = createRequestId();
@@ -57,7 +72,103 @@ export async function POST(request: Request) {
   });
 
   if (authCreateError || !createdAuth.user) {
-    return apiError('AUTH_CREATE_FAILED', 'Unable to complete account registration with those details', 400, requestId);
+    // If the person is already registered and entered matching credentials, sign in cleanly without overwriting the account
+    if (isAlreadyRegisteredAuthError(authCreateError)) {
+      const supabase = await createServerSupabaseClient();
+      const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
+        email: input.email,
+        password: input.password,
+      });
+
+      if (!signInErr && signInData.user) {
+        const { data: existingProfile } = await admin
+          .schema('core')
+          .from('users')
+          .select('id, role, status, language')
+          .eq('auth_id', signInData.user.id)
+          .maybeSingle();
+
+        if (!existingProfile) {
+          await supabase.auth.signOut();
+          return apiError(
+            'PROFILE_NOT_FOUND',
+            'Account exists but profile setup is incomplete. Please contact clinic admin.',
+            403,
+            requestId
+          );
+        }
+
+        if (existingProfile.status === 'suspended') {
+          await supabase.auth.signOut();
+          return apiError(
+            'ACCOUNT_SUSPENDED',
+            'Your account is suspended. Please contact your clinic administrator.',
+            403,
+            requestId
+          );
+        }
+
+        let patientId: string | null = null;
+        let staffId: string | null = null;
+        if (existingProfile.role === 'patient') {
+          const { data: pat } = await admin
+            .schema('core')
+            .from('patients')
+            .select('id')
+            .eq('user_id', existingProfile.id)
+            .maybeSingle();
+          patientId = pat?.id ?? null;
+        } else if (existingProfile.role !== 'admin') {
+          const { data: st } = await admin
+            .schema('core')
+            .from('staff')
+            .select('id')
+            .eq('user_id', existingProfile.id)
+            .maybeSingle();
+          staffId = st?.id ?? null;
+        }
+
+        const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        const mfaRequired =
+          (existingProfile.role === 'admin' || existingProfile.role === 'doctor') &&
+          aalData?.currentLevel !== 'aal2';
+
+        await writeAuditLog({
+          actorId: existingProfile.id,
+          action: 'auth.login',
+          entity: 'user',
+          entityId: existingProfile.id,
+          ip,
+        });
+
+        return NextResponse.json(
+          {
+            userId: existingProfile.id,
+            role: existingProfile.role,
+            status: existingProfile.status,
+            patientId,
+            staffId,
+            mfaRequired,
+            existingAccountSignedIn: true,
+          },
+          { status: 200 }
+        );
+      }
+
+      return apiError(
+        'AUTH_CREATE_FAILED',
+        'An account with this email is already registered. Please sign in with your password.',
+        400,
+        requestId
+      );
+    }
+
+    return apiError(
+      'AUTH_CREATE_FAILED',
+      'Unable to complete account registration with those details',
+      400,
+      requestId
+    );
   }
 
   const { data: profileRows, error: rpcError } = await admin
