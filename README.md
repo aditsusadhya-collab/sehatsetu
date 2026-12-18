@@ -87,7 +87,8 @@ See [docs/DEMO_RUNBOOK.md](docs/DEMO_RUNBOOK.md), [docs/DEMO_ACCOUNTS.md](docs/D
 
 ---
 
-## Project History & Licence
+## Project History, Developer Handoff & Licence
 
+- New developer handoff guide: [docs/HANDOFF.md](docs/HANDOFF.md)
 - Build & commit history: [docs/BUILD_TIMELINE.md](docs/BUILD_TIMELINE.md)
 - Licence: [LICENSE](LICENSE) (MIT)
