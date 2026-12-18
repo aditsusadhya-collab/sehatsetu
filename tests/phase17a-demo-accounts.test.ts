@@ -95,7 +95,7 @@ import {
 } from '@/lib/demo-seed-data';
 import { resolveAuthorizedPatient } from '@/lib/patient-access';
 import { resetRateLimitMemoryForTests } from '@/lib/rate-limit';
-import { generateTotpCode } from '@/lib/totp';
+import { generateTotpCode, parseDemoTotpSecretsMap } from '@/lib/totp';
 
 function makeDemoRequest(body: unknown, ip = '203.0.113.10') {
   return new Request('http://localhost:3000/api/v1/auth/demo-login', {
@@ -457,5 +457,27 @@ describe('Phase 17-A: Demo Accounts & One-Click Demo Login', () => {
       '20000000-0000-4000-8000-000000000103'
     );
     expect(linkedDoctorRes.ok).toBe(true);
+  });
+
+  it('parses both strict JSON and unquoted/unbraced DEMO_TOTP_SECRETS env strings cleanly', () => {
+    expect(
+      parseDemoTotpSecretsMap(
+        `{"admin-demo":"${TEST_TOTP_SECRET}","doctor-a":"${TEST_TOTP_SECRET}"}`
+      )
+    ).toEqual({
+      'admin-demo': TEST_TOTP_SECRET,
+      'doctor-a': TEST_TOTP_SECRET,
+    });
+
+    expect(
+      parseDemoTotpSecretsMap(
+        `admin-demo:${TEST_TOTP_SECRET},doctor-a:${TEST_TOTP_SECRET},doctor-b:${TEST_TOTP_SECRET},doctor-c:${TEST_TOTP_SECRET}`
+      )
+    ).toEqual({
+      'admin-demo': TEST_TOTP_SECRET,
+      'doctor-a': TEST_TOTP_SECRET,
+      'doctor-b': TEST_TOTP_SECRET,
+      'doctor-c': TEST_TOTP_SECRET,
+    });
   });
 });
